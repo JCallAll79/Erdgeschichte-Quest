@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fundstelle Datierung</title>
+<style>
+  :root { --bg:#f4efe4; --ink:#2b2418; --card:#fffaf0; --acc:#8c3b2a; --muted:#6b604c; --line:#d8cdb4; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 18px; background:var(--acc); color:#fff; }
+  header h1 { margin:0; font-size:1.25rem; }
+  header p { margin:4px 0 0; font-size:.9rem; opacity:.9; }
+  main { display:grid; grid-template-columns: minmax(0,3fr) minmax(260px,2fr); gap:16px; padding:16px; max-width:1200px; margin:auto; }
+  @media (max-width:820px){ main { grid-template-columns:1fr; } }
+  .szene { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px; }
+  svg { width:100%; height:auto; display:block; }
+  .hot { cursor:pointer; }
+  .hot circle.ring { fill:#c0392b; stroke:#fff; stroke-width:3; }
+  .hot.besucht circle.ring { fill:#2e7d32; }
+  .hot:hover circle.ring, .hot:focus circle.ring { r:13; }
+  .hot text { font-size:13px; fill:#fff; font-weight:700; pointer-events:none; }
+  .karte { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .karte h2 { margin:0 0 6px; font-size:1.1rem; color:var(--acc); }
+  .chip { display:inline-block; margin:3px 4px 3px 0; padding:3px 9px; border-radius:999px; font-size:.85rem; color:#fff; }
+  .hinweis { color:var(--muted); font-size:.9rem; }
+  .fortschritt { margin-top:10px; font-size:.9rem; }
+  section.lex { grid-column:1 / -1; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .zeit { position:relative; height:16px; background:#ece4d2; border-radius:3px; min-width:160px; }
+  .zeit span { position:absolute; top:0; bottom:0; border-radius:3px; }
+  .achse { display:flex; justify-content:space-between; font-size:.75rem; color:var(--muted); }
+  button.tab { border:1px solid var(--line); background:#fff; padding:6px 10px; border-radius:6px; cursor:pointer; margin-right:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fundstelle: Wie alt ist was?</h1>
+  <p>Klicke auf die roten Punkte. Notiere zu jedem Objekt die passende(n) Datierungsmethode(n) und trage sie danach im Test ein.</p>
+</header>
+<main>
+  <div class="szene">
+    <svg viewBox="0 0 800 480" role="img" aria-label="Landschaft mit Vulkan, Felswand, See, Lagerfeuer, Baumstamm, Skelett und Werkzeugen">
+      <defs>
+        <linearGradient id="himmel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bcd7e8"/><stop offset="1" stop-color="#eef3e8"/></linearGradient>
+        <linearGradient id="see" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fa3b8"/><stop offset="1" stop-color="#3f7184"/></linearGradient>
+      </defs>
+      <rect width="800" height="480" fill="url(#himmel)"/>
+      <!-- Vulkan -->
+      <path d="M380 260 L500 70 L540 70 L680 260 Z" fill="#6d5a4d"/>
+      <path d="M500 70 Q520 40 540 70 Z" fill="#3a2f28"/>
+      <path d="M515 60 q-20 -30 5 -50 q25 -15 20 -40" stroke="#9a9a9a" stroke-width="10" fill="none" opacity=".5"/>
+      <path d="M505 75 L470 150 L490 150 L455 230" stroke="#2b2420" stroke-width="9" fill="none"/>
+      <!-- Felswand mit Schichten -->
+      <path d="M0 140 L210 110 L290 260 L0 260 Z" fill="#b59a76"/>
+      <path d="M0 175 L228 145" stroke="#8f7656" stroke-width="5"/>
+      <path d="M0 210 L250 185" stroke="#8f7656" stroke-width="5"/>
+      <path d="M0 240 L270 225" stroke="#8f7656" stroke-width="5"/>
+      <!-- Boden und See -->
+      <rect y="255" width="800" height="225" fill="#a8b77a"/>
+      <ellipse cx="610" cy="330" rx="190" ry="45" fill="url(#see)"/>
+      <!-- Baumstamm (liegend) mit Jahrringen -->
+      <rect x="430" y="380" width="230" height="34" rx="8" fill="#7a5233"/>
+      <ellipse cx="660" cy="397" rx="14" ry="17" fill="#c89a63"/>
+      <ellipse cx="660" cy="397" rx="9" ry="11" fill="none" stroke="#7a5233" stroke-width="2"/>
+      <ellipse cx="660" cy="397" rx="4" ry="5" fill="none" stroke="#7a5233" stroke-width="2"/>
+      <!-- Lagerfeuer mit Holzscheiten -->
+      <g transform="translate(300 380)">
+        <rect x="-45" y="8" width="90" height="12" rx="5" fill="#5b3a22" transform="rotate(12)"/>
+        <rect x="-45" y="8" width="90" height="12" rx="5" fill="#6a4428" transform="rotate(-12)"/>
+        <path d="M-18 6 Q-8 -40 0 -20 Q8 -50 18 6 Z" fill="#e6862e"/>
+        <path d="M-8 6 Q0 -20 8 6 Z" fill="#f6d04d"/>
+        <circle cx="-55" cy="20" r="9" fill="#888"/><circle cx="55" cy="20" r="9" fill="#888"/><circle cx="0" cy="30" r="9" fill="#888"/>
+      </g>
+      <!-- Tonkrug -->
+      <path d="M170 360 q-25 30 0 70 h44 q25 -40 0 -70 z" fill="#b5653a"/>
+      <rect x="176" y="350" width="32" height="12" rx="3" fill="#9c5530"/>
+      <path d="M160 395 h64" stroke="#e7b07f" stroke-width="3"/>
+      <!-- Skelett -->
+      <g transform="translate(90 445)" stroke="#f1ece0" stroke-width="5" stroke-linecap="round" fill="none">
+        <circle cx="0" cy="0" r="11" fill="#f1ece0" stroke="none"/>
+        <path d="M12 2 L80 6"/><path d="M28 -6 L30 12 M42 -6 L44 12 M56 -5 L58 12"/>
+        <path d="M80 6 L110 -6 M80 6 L112 16"/><path d="M30 4 L42 -18 M32 6 L46 24"/>
+      </g>
+      <!-- Steinbeil und Pfeilspitzen -->
+      <g transform="translate(380 445)">
+        <path d="M0 0 L70 -8" stroke="#7a5233" stroke-width="6" stroke-linecap="round"/>
+        <path d="M60 -22 L88 -14 L80 8 L58 4 Z" fill="#6f7377"/>
+        <path d="M120 -6 l12 -16 l12 16 z" fill="#4d5258"/>
+        <path d="M150 0 l10 -14 l10 14 z" fill="#4d5258"/>
+      </g>
+      <!-- Hotspots -->
+      <g id="hotspots"></g>
+    </svg>
+  </div>
+
+  <div class="karte" id="karte" aria-live="polite">
+    <h2>Wähle ein Objekt</h2>
+    <p class="hinweis">Jeder Punkt in der Landschaft ist ein Fund. Die Karte hier zeigt dir, mit welchen Methoden Fachleute ihn datieren würden und warum.</p>
+    <div class="fortschritt" id="fortschritt"></div>
+  </div>
+
+  <section class="karte lex">
+    <h2>Methoden-Lexikon</h2>
+    <p class="hinweis">Die Balken zeigen, wie weit eine Methode zurückreicht (logarithmische Achse: jeder Strich = 10-mal älter).</p>
+    <table>
+      <thead><tr><th>Methode</th><th>Grundprinzip</th><th style="width:38%">Datierungszeitraum</th></tr></thead>
+      <tbody id="lexikon"></tbody>
+    </table>
+    <div class="achse" style="margin-left:62%"><span>10 J.</span><span>1000</span><span>100 000</span><span>10 Mio.</span><span>1 Mrd.</span></div>
+  </section>
+</main>
+
+<script>
+const M = {
+  dendro: { name:"Dendrochronologie", farbe:"#d9822b", von:1, bis:12000, prinzip:"Vergleicht das Muster aus breiten und schmalen Jahrringen mit einer langen Jahrring-Chronologie." },
+  c14:    { name:"C14-Methode (Radiokarbon)", farbe:"#7b3fa0", von:100, bis:50000, prinzip:"Lebewesen nehmen radioaktiven Kohlenstoff (C14) auf. Nach dem Tod zerfällt er mit einer Halbwertszeit von rund 5700 Jahren." },
+  tl:     { name:"Thermolumineszenz", farbe:"#e0533a", von:100, bis:500000, prinzip:"Minerale speichern Strahlung aus der Umgebung. Beim Erhitzen geben sie diese als Licht ab. Gemessen wird die Zeit seit dem letzten starken Erhitzen (Brennen, Feuer)." },
+  amino:  { name:"Aminosäuredatierung", farbe:"#b08a2e", von:1000, bis:1000000, prinzip:"Eiweissbausteine in Knochen und Schalen wandeln sich nach dem Tod langsam um. Je weiter die Umwandlung, desto älter." },
+  arar:   { name:"Argon-Argon-Methode", farbe:"#a83246", von:2000, bis:4.5e9, prinzip:"Verfeinerte Kalium-Argon-Methode: Das Argon wird im Labor in zwei Formen gemessen. Sehr genau, auch für junge Vulkangesteine." },
+  kar:    { name:"Kalium-Argon-Methode", farbe:"#c2185b", von:100000, bis:4.5e9, prinzip:"Radioaktives Kalium zerfällt zu Argon. Die Uhr startet, wenn Lava erstarrt und das Gas nicht mehr entweichen kann." },
+  upb:    { name:"Uran-Blei-Methode", farbe:"#5c2a7e", von:1e6, bis:4.6e9, prinzip:"Uran zerfällt sehr langsam zu Blei, z. B. in Zirkon-Kristallen. Ideal für sehr alte Gesteine bis zum Alter der Erde." }
+};
+const O = [
+  { id:"fels",   x:110, y:190, titel:"Gesteine (Felswand)", m:["upb","kar"], text:"Sehr alte magmatische oder umgewandelte Gesteine enthalten Minerale wie Zirkon, die beim Kristallisieren Uran einschliessen." },
+  { id:"vulkan", x:470, y:160, titel:"Vulkangesteine (Lava)", m:["kar","arar"], text:"Erstarrt Lava, wird Argon im Gestein eingeschlossen. Ab dann zählt die Kalium-Argon-Uhr." },
+  { id:"stamm",  x:560, y:396, titel:"Baumstamm", m:["dendro","c14"], text:"Holz enthält Kohlenstoff aus der Luft – und Jahrringe, die man mit einer Chronologie vergleichen kann." },
+  { id:"feuer",  x:300, y:405, titel:"Holzscheite (Feuerstelle)", m:["c14"], text:"Verkohltes Holz ist organisches Material. Jahrringe sind in Holzkohle meist nicht mehr gut sichtbar." },
+  { id:"krug",   x:192, y:395, titel:"Tonkrug, Keramik", m:["tl"], text:"Ton wurde beim Brennen stark erhitzt. Damit wurde die gespeicherte Strahlung gelöscht und die Uhr auf null gestellt." },
+  { id:"skelett",x:140, y:445, titel:"Skelette und Menschen", m:["c14","amino"], text:"Knochen enthalten Kohlenstoff und Eiweiss (Kollagen). Beides verändert sich nach dem Tod messbar." },
+  { id:"beil",   x:450, y:430, titel:"Steinbeil, Pfeilspitzen", m:["tl"], text:"Feuerstein wurde zur Bearbeitung oft erhitzt. Wie beim Tonkrug zählt die Zeit seit dem letzten Erhitzen." }
+];
+const besucht = new Set();
+try { JSON.parse(localStorage.getItem("fundstelle-besucht")||"[]").forEach(i => besucht.add(i)); } catch(e) {}
+
+const g = document.getElementById("hotspots"), NS = "http://www.w3.org/2000/svg";
+O.forEach((o, i) => {
+  const h = document.createElementNS(NS, "g");
+  h.setAttribute("class", "hot" + (besucht.has(o.id) ? " besucht" : ""));
+  h.setAttribute("tabindex", "0"); h.setAttribute("role", "button"); h.setAttribute("aria-label", o.titel);
+  h.dataset.id = o.id;
+  const c = document.createElementNS(NS, "circle"); c.setAttribute("class","ring"); c.setAttribute("cx",o.x); c.setAttribute("cy",o.y); c.setAttribute("r",11);
+  const t = document.createElementNS(NS, "text"); t.setAttribute("x",o.x); t.setAttribute("y",o.y+4.5); t.setAttribute("text-anchor","middle"); t.textContent = i+1;
+  h.append(c, t); g.append(h);
+  const zeige = () => wahl(o, h);
+  h.addEventListener("click", zeige);
+  h.addEventListener("keydown", e => { if (e.key==="Enter" || e.key===" ") { e.preventDefault(); zeige(); } });
+});
+
+function wahl(o, h) {
+  besucht.add(o.id); h.classList.add("besucht");
+  try { localStorage.setItem("fundstelle-besucht", JSON.stringify([...besucht])); } catch(e) {}
+  const chips = o.m.map(k => `<span class="chip" style="background:${M[k].farbe}">${M[k].name}</span>`).join("");
+  document.getElementById("karte").innerHTML =
+    `<h2>${o.titel}</h2><p>${o.text}</p><p><b>Geeignete Methoden:</b><br>${chips}</p>
+     <p class="hinweis">Im Lexikon unten findest du Grundprinzip und Zeitraum jeder Methode.</p>
+     <div class="fortschritt" id="fortschritt"></div>`;
+  fortschritt();
+}
+function fortschritt() {
+  const el = document.getElementById("fortschritt");
+  el.textContent = `Untersucht: ${besucht.size} von ${O.length} Funden` + (besucht.size === O.length ? " – alle gefunden! Weiter zum Test." : "");
+}
+fortschritt();
+
+const lg = v => Math.log10(v), MIN = 1, MAX = 10;   // 10^1 … 10^10 Jahre
+const pos = v => Math.max(0, Math.min(100, (lg(v) - MIN) / (MAX - MIN) * 100));
+document.getElementById("lexikon").innerHTML = Object.values(M).map(m => {
+  const a = pos(Math.max(m.von, 10)), b = pos(m.bis);
+  const z = v => v >= 1e9 ? (v/1e9).toLocaleString("de-CH") + " Mrd." : v >= 1e6 ? (v/1e6).toLocaleString("de-CH") + " Mio." : v.toLocaleString("de-CH");
+  return `<tr><td><span class="chip" style="background:${m.farbe}">${m.name}</span></td><td>${m.prinzip}</td>
+    <td><div class="zeit"><span style="left:${a}%;width:${b-a}%;background:${m.farbe}"></span></div>
+    <div class="hinweis">ca. ${z(m.von)} bis ${z(m.bis)} Jahre</div></td></tr>`;
+}).join("");
+</script>
+</body>
+</html>

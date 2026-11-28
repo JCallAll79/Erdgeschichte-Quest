@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erdgeschichte-Quest</title>
+<link rel="stylesheet" href="stil.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<style>
+  .login { max-width:380px; margin:40px auto; }
+  .login form { display:flex; flex-direction:column; gap:4px; }
+  .login input { width:100%; }
+  .login button { margin-top:14px; }
+  .titelbild { text-align:center; font-family:Georgia, serif; font-size:1.6rem; margin:30px 0 0; }
+  .titelbild small { display:block; font-size:.95rem; font-style:italic; opacity:.8; }
+</style>
+</head>
+<body>
+<p class="titelbild">⟡ Eine Reise durch die Erdgeschichte<small>Die Zeitmesser-Gilde erwartet dich</small></p>
+<main>
+  <div class="karte-box login">
+    <h2>Anmelden</h2>
+    <form id="form">
+      <label class="feld-label" for="kuerzel">Benutzername</label>
+      <input type="text" id="kuerzel" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="z. B. 4b-07" required>
+      <label class="feld-label" for="pw">Passwort</label>
+      <input type="password" id="pw" autocomplete="current-password" required>
+      <button class="haupt" type="submit" id="los">Anmelden</button>
+    </form>
+    <p class="klein" id="info" aria-live="polite"></p>
+    <p class="klein">Passwort vergessen? Melde dich bei deiner Lehrperson.</p>
+  </div>
+</main>
+<script>
+(async () => {
+  const { DB, verbunden } = APP;
+  const info = document.getElementById("info");
+  if (!verbunden) { APP.meldung("Die Webseite ist noch nicht mit Supabase verbunden. Bitte die zwei Werte in config.js eintragen."); return; }
+  const weiter = ich => location.href = ich && ich.rolle === "lehrer" ? "lehrer.html" : "karte.html";
+  try { const ich = await DB.ich(); if (ich) return weiter(ich); } catch (e) {}
+  document.getElementById("form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const knopf = document.getElementById("los");
+    knopf.disabled = true; info.textContent = "Anmelden …";
+    try {
+      await DB.anmelden(document.getElementById("kuerzel").value, document.getElementById("pw").value);
+      const ich = await DB.ich();
+      if (!ich) throw new Error("Kein Profil gefunden. Bitte bei der Lehrperson melden.");
+      weiter(ich);
+    } catch (err) {
+      info.textContent = /invalid login/i.test(err.message) ? "Benutzername oder Passwort falsch." : "Fehler: " + err.message;
+      knopf.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>

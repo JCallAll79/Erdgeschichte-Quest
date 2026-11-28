@@ -1,0 +1,48 @@
+/* Erdgeschichte-Quest · gemeinsamer Stil (Login, Quest, Lehrperson) */
+:root { --bg:#0f2a30; --kopf:#0a1d22; --ink:#f3ead6; --card:#fbf5e6; --cardink:#2b2418; --acc:#8c3b2a; --gold:#f2b632; --muted:#6b604c; --line:#d8cdb4;
+        --ok:#2e7d32; --okbg:#dff0d8; --teil:#a66d00; --teilbg:#fff1c7; --falsch:#b3261e; --falschbg:#fbe0dc; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:"Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); line-height:1.45; }
+header.kopf { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; padding:10px 16px; background:var(--kopf); }
+header.kopf h1 { margin:0; font-size:1.15rem; font-family:Georgia, "Times New Roman", serif; flex:1; min-width:200px; }
+header.kopf a, header.kopf button { color:var(--ink); background:#24414a; border:1px solid #3d6470; border-radius:6px; padding:6px 10px; font-size:.85rem; cursor:pointer; text-decoration:none; }
+main { max-width:900px; margin:0 auto; padding:16px; }
+main.breit { max-width:1200px; }
+.karte-box { background:var(--card); color:var(--cardink); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+.karte-box h2 { margin:.1em 0 .4em; font-family:Georgia, serif; color:var(--acc); font-size:1.25rem; }
+.karte-box h3 { margin:.2em 0 .4em; font-family:Georgia, serif; color:var(--acc); font-size:1.05rem; }
+button.haupt, a.haupt { display:inline-block; background:var(--acc); color:#fff; border:0; border-radius:8px; padding:10px 16px; font-size:1rem; cursor:pointer; text-decoration:none; }
+button.zweit, a.zweit { display:inline-block; background:#fff; color:var(--acc); border:1px solid var(--acc); border-radius:8px; padding:9px 14px; font-size:.95rem; cursor:pointer; text-decoration:none; }
+button:disabled { opacity:.5; cursor:not-allowed; }
+input[type=text], input[type=password], input[type=number], select, textarea { font:inherit; padding:6px 8px; border:1px solid #b9ad95; border-radius:6px; background:#fff; color:var(--cardink); max-width:100%; }
+textarea { width:100%; min-height:10em; }
+label.feld-label { display:block; font-weight:600; margin:10px 0 4px; }
+.meldung { border-radius:8px; padding:10px 14px; margin:0 0 12px; background:var(--teilbg); color:var(--cardink); }
+.meldung.fehler { background:var(--falschbg); }
+.meldung.ok { background:var(--okbg); }
+.klein { font-size:.85rem; color:var(--muted); }
+table.liste { border-collapse:collapse; width:100%; font-size:.9rem; }
+table.liste th, table.liste td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+table.liste th { background:#efe5cc; }
+.scroll { overflow-x:auto; }
+
+/* Quest-Fragen */
+.frage { border-top:1px solid var(--line); padding-top:12px; margin-top:12px; }
+.frage-kopf { display:flex; justify-content:space-between; gap:8px; align-items:baseline; flex-wrap:wrap; }
+.punkte-tag { font-size:.8rem; background:#eee3c8; border-radius:999px; padding:2px 10px; white-space:nowrap; }
+.punkte-tag.ok { background:var(--okbg); } .punkte-tag.teil { background:var(--teilbg); } .punkte-tag.falsch { background:var(--falschbg); }
+.frage table { border-collapse:collapse; max-width:100%; }
+.frage td, .frage th { padding:6px; vertical-align:top; }
+.eingabe { display:inline-block; border-radius:6px; margin:2px 0; }
+.eingabe select { max-width:min(100%, 28em); }
+.mehrfach { display:inline-flex; flex-direction:column; gap:2px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+.mehrfach label { font-size:.9rem; white-space:nowrap; }
+.eingabe.ok { outline:3px solid var(--ok); background:var(--okbg); }
+.eingabe.teil { outline:3px solid var(--teil); background:var(--teilbg); }
+.eingabe.falsch { outline:3px solid var(--falsch); background:var(--falschbg); }
+.eingabe.ok::after { content:" ✔"; color:var(--ok); font-weight:700; }
+.eingabe.falsch::after { content:" ✖"; color:var(--falsch); font-weight:700; }
+.feedback { margin-top:8px; padding:8px 12px; border-left:4px solid var(--gold); background:#fff8e1; border-radius:4px; font-size:.92rem; }
+.woerter { font-size:.8rem; color:var(--muted); }
+.material a { color:var(--acc); font-weight:600; }
+.zusammenfassung { font-size:1.05rem; }

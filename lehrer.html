@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lehrpersonen-Übersicht</title>
+<link rel="stylesheet" href="stil.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<style>
+  .zelle-offen { background:var(--teilbg); }
+  .bew { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:10px 0; background:#fff; }
+  .bew .antwort { white-space:pre-wrap; background:#f7f1e3; border-radius:6px; padding:8px 10px; margin:6px 0; }
+  .bew details { margin:6px 0; font-size:.9rem; }
+  .bew .zeile { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
+  .bew input[type=number] { width:6em; }
+  .bew input[type=text] { flex:1; min-width:200px; }
+</style>
+</head>
+<body>
+<header class="kopf">
+  <h1>⟡ Lehrpersonen-Übersicht</h1>
+  <a href="karte.html">Karte</a>
+  <button id="neuladen">Aktualisieren</button>
+  <button id="abmelden">Abmelden</button>
+</header>
+<main class="breit">
+  <div class="karte-box">
+    <h2>Fortschritt der Klasse</h2>
+    <p class="klein">Pro Quest die beste Punktzahl. ⏳ = Freitext noch nicht bewertet. In Klammern die Anzahl Versuche.</p>
+    <div class="scroll" id="tabelle">Lädt …</div>
+    <p><button class="zweit" id="csv">Als Excel-Tabelle (CSV) speichern</button></p>
+  </div>
+  <div class="karte-box">
+    <h2 id="bewtitel">Zu bewerten</h2>
+    <div id="bewerten"></div>
+  </div>
+  <div class="karte-box">
+    <h2>Alle Abgaben</h2>
+    <div class="scroll" id="alle"></div>
+  </div>
+  <div class="karte-box">
+    <h2>Konten der Lernenden</h2>
+    <p>Neue Konten legen Sie in Supabase an: <b>Authentication → Users → Add user → Create new user</b>.</p>
+    <ul>
+      <li>E-Mail: <code>kürzel@schueler.invalid</code>, z. B. <code>4b-07@schueler.invalid</code>. Die Lernenden melden sich nur mit <code>4b-07</code> an.</li>
+      <li>Passwort festlegen und <b>Auto Confirm User</b> ankreuzen.</li>
+      <li>Passwort vergessen: in Supabase beim Konto «Reset password» bzw. neues Passwort setzen.</li>
+    </ul>
+    <p class="klein">Keine echten Namen als Kürzel verwenden. Die Liste «Kürzel ↔ Name» führen Sie nur für sich.</p>
+  </div>
+</main>
+<script>
+(async () => {
+  const { DB, esc, zahl, datum } = APP;
+  let ich;
+  try { ich = await APP.brauche("lehrer"); } catch (e) { return; }
+  document.getElementById("abmelden").onclick = async () => { await DB.abmelden(); location.href = "index.html"; };
+  let profile = [], quests = [], abgaben = [], loes = {};
+
+  async function laden() {
+    [profile, quests, abgaben] = await Promise.all([DB.profile(), DB.quests(), DB.abgaben()]);
+    loes = Object.fromEntries((await DB.loesungen()).map(l => [l.quest_id, l.daten]));
+    tabelle(); bewerten(); alle();
+  }
+  const kuerzel = id => (profile.find(p => p.id === id) || {}).kuerzel || "?";
+  const qmax = id => Number((quests.find(q => q.id === id) || {}).max_punkte || 0);
+  const lernende = () => profile.filter(p => p.rolle === "schueler");
+
+  function tabelle() {
+    const m = {};
+    for (const a of abgaben) (m[a.user_id] = m[a.user_id] || []).push(a);
+    const kopf = `<tr><th>Kürzel</th>${quests.map(q => `<th title="${esc(q.titel)}">${esc(q.id)}<br><span class="klein">max ${zahl(q.max_punkte)}</span></th>`).join("")}<th>Total</th></tr>`;
+    const zeilen = lernende().map(p => {
+      const b = APP.besteJeQuest(m[p.id] || []);
+      let total = 0;
+      const zellen = quests.map(q => {
+        const e = b[q.id];
+        if (!e) return "<td>–</td>";
+        total += e.beste;
+        return `<td class="${e.offen ? "zelle-offen" : ""}">${e.offen ? "⏳ " : ""}<b>${zahl(e.beste)}</b> <span class="klein">(${e.versuche})</span></td>`;
+      }).join("");
+      return `<tr><td><b>${esc(p.kuerzel)}</b></td>${zellen}<td><b>${zahl(total)}</b></td></tr>`;
+    }).join("");
+    document.getElementById("tabelle").innerHTML = lernende().length
+      ? `<table class="liste">${kopf}${zeilen}</table>`
+      : `<p>Noch keine Lernenden-Konten. Siehe unten «Konten der Lernenden».</p>`;
+  }
+
+  function textFragen(questId) { return ((loes[questId] || {}).fragen || []).filter(f => f.typ === "text"); }
+
+  function bewertungsKarte(a) {
+    const q = quests.find(x => x.id === a.quest_id) || {};
+    const tf = textFragen(a.quest_id), max = tf.reduce((s, f) => s + Number(f.max), 0);
+    const d = document.createElement("div");
+    d.className = "bew";
+    d.innerHTML = `<b>${esc(kuerzel(a.user_id))}</b> · ${esc(a.quest_id)} ${esc(q.titel || "")} · Versuch ${a.versuch} · ${datum(a.erstellt)}
+      <span class="klein"> · automatisch ${zahl(a.auto_punkte)} P.</span>
+      ${tf.map(f => `<div><b>Teil ${esc(f.nr)}</b> (max ${zahl(f.max)} P.)
+        <div class="antwort">${esc(((a.antworten || {})[f.nr] || [""])[0] || "(leer)")}</div>
+        ${f.bewertung ? `<details><summary>Bewertungshinweis</summary>${f.bewertung}</details>` : ""}</div>`).join("")}
+      <div class="zeile">
+        <label>Punkte <input type="number" min="0" max="${max}" step="0.5" value="${a.lp_punkte ?? ""}"></label> <span class="klein">von ${zahl(max)}</span>
+        <input type="text" placeholder="Kommentar für die Lernenden (freiwillig)" value="${esc(a.lp_kommentar || "")}">
+        <button class="haupt">Speichern</button> <span class="klein st" aria-live="polite"></span>
+      </div>`;
+    const [p, k] = d.querySelectorAll("input"), st = d.querySelector(".st");
+    d.querySelector("button").onclick = async () => {
+      const v = Number(p.value.replace(",", "."));
+      if (p.value === "" || isNaN(v) || v < 0 || v > max) { st.textContent = `Bitte 0 bis ${zahl(max)} eingeben.`; return; }
+      st.textContent = "Speichert …";
+      try { await DB.bewerten(a.id, v, k.value.trim()); await laden(); }
+      catch (e) { st.textContent = "Fehler: " + e.message; }
+    };
+    return d;
+  }
+
+  function bewerten() {
+    const offen = abgaben.filter(a => a.manuell_offen);
+    document.getElementById("bewtitel").textContent = `Zu bewerten (${offen.length})`;
+    const box = document.getElementById("bewerten");
+    box.innerHTML = offen.length ? "" : "<p>Alles bewertet. 🎉</p>";
+    offen.forEach(a => box.append(bewertungsKarte(a)));
+  }
+
+  function alle() {
+    const box = document.getElementById("alle");
+    if (!abgaben.length) { box.innerHTML = "<p>Noch keine Abgaben.</p>"; return; }
+    const liste = [...abgaben].reverse();
+    box.innerHTML = `<table class="liste"><tr><th>Datum</th><th>Kürzel</th><th>Quest</th><th>Versuch</th><th>Auto</th><th>Lehrperson</th><th>Total</th><th></th></tr>
+      ${liste.map((a, i) => `<tr><td>${datum(a.erstellt)}</td><td>${esc(kuerzel(a.user_id))}</td><td>${esc(a.quest_id)}</td><td>${a.versuch}</td>
+        <td>${zahl(a.auto_punkte)}</td><td>${a.lp_punkte != null ? zahl(a.lp_punkte) : a.manuell_offen ? "⏳" : "–"}</td>
+        <td><b>${zahl(APP.punkteVon(a))}</b> / ${zahl(qmax(a.quest_id))}</td>
+        <td>${textFragen(a.quest_id).length ? `<button class="zweit" data-bew="${i}">Bewerten</button> ` : ""}<button class="zweit" data-del="${i}">Löschen</button></td></tr>`).join("")}</table>
+      <div id="einzel"></div>`;
+    box.querySelectorAll("[data-bew]").forEach(b => b.onclick = () => {
+      const e = document.getElementById("einzel"); e.innerHTML = ""; e.append(bewertungsKarte(liste[b.dataset.bew])); e.scrollIntoView({ behavior: "smooth" });
+    });
+    box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      const a = liste[b.dataset.del];
+      if (!confirm(`Versuch ${a.versuch} von ${kuerzel(a.user_id)} bei ${a.quest_id} löschen? Die Person kann dann einen Versuch mehr machen. Das lässt sich nicht rückgängig machen.`)) return;
+      try { await DB.versuchLoeschen(a.id); await laden(); } catch (e) { alert("Fehler: " + e.message); }
+    });
+  }
+
+  document.getElementById("csv").onclick = () => {
+    const m = {};
+    for (const a of abgaben) (m[a.user_id] = m[a.user_id] || []).push(a);
+    const zeilen = [["Kürzel", ...quests.map(q => q.id), "Total"]];
+    for (const p of lernende()) {
+      const b = APP.besteJeQuest(m[p.id] || []);
+      const werte = quests.map(q => b[q.id] ? b[q.id].beste : "");
+      zeilen.push([p.kuerzel, ...werte.map(v => v === "" ? "" : String(v).replace(".", ",")), String(werte.reduce((s, v) => s + (Number(v) || 0), 0)).replace(".", ",")]);
+    }
+    const csv = "﻿" + zeilen.map(z => z.map(v => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `Erdgeschichte-Quest_Punkte_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.append(a); a.click(); a.remove();
+  };
+  document.getElementById("neuladen").onclick = () => laden().catch(e => APP.meldung("Fehler: " + e.message));
+  try { await laden(); } catch (e) { APP.meldung("Fehler beim Laden: " + e.message); }
+})();
+</script>
+</body>
+</html>

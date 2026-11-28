@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quest</title>
+<link rel="stylesheet" href="stil.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<header class="kopf">
+  <h1 id="kopftitel">⟡ Quest</h1>
+  <a href="karte.html">← Zur Karte</a>
+</header>
+<main>
+  <div class="karte-box" id="kopfbox"><p>Lädt …</p></div>
+  <div class="karte-box" id="verlauf" hidden></div>
+  <div class="karte-box" id="fragen" hidden></div>
+</main>
+<script>
+(async () => {
+  const { DB, esc, zahl, datum } = APP;
+  const id = new URLSearchParams(location.search).get("id") || "";
+  let ich, quest, abgaben;
+  try {
+    ich = await APP.brauche();
+    quest = await DB.quest(id);
+  } catch (e) { if (!/nicht (angemeldet|verbunden)/.test(e.message)) APP.meldung("Fehler: " + e.message); return; }
+  const kopf = document.getElementById("kopfbox");
+  if (!quest) { kopf.innerHTML = `<h2>Diese Quest ist noch nicht online.</h2><p><a class="zweit" href="karte.html">Zurück zur Karte</a></p>`; return; }
+  document.title = quest.id + " · " + quest.titel;
+  document.getElementById("kopftitel").textContent = "⟡ " + quest.id + " · " + quest.titel;
+  const I = quest.inhalt, ENTWURF = `entwurf:${ich.id}:${quest.id}`;
+
+  async function laden() {
+    abgaben = await DB.abgaben({ quest: quest.id, user: ich.id });
+    kopfZeigen(); verlaufZeigen();
+    if (abgaben.length < quest.versuche) formular(APP.speicherLesen(ENTWURF));
+    else if (abgaben.length) versuchZeigen(abgaben[abgaben.length - 1]);
+  }
+
+  function kopfZeigen() {
+    const rest = quest.versuche - abgaben.length;
+    const mat = (I.material || []).map(m => `<li>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.titel)}</a>` : esc(m.titel)}${m.hinweis ? ` <span class="klein">(${esc(m.hinweis)})</span>` : ""}</li>`).join("");
+    kopf.innerHTML = `${I.intro || `<h2>${esc(quest.titel)}</h2>`}
+      ${mat ? `<h3 style="margin-top:14px">Material</h3><ul class="material">${mat}</ul>` : ""}
+      <p class="klein">Höchstpunktzahl ${zahl(quest.max_punkte)} · Versuche: ${quest.versuche}, der beste zählt · noch <b>${rest}</b> ${rest === 1 ? "Versuch" : "Versuche"} übrig</p>`;
+  }
+
+  function verlaufZeigen() {
+    const v = document.getElementById("verlauf");
+    if (!abgaben.length) { v.hidden = true; return; }
+    v.hidden = false;
+    v.innerHTML = `<h3>Deine Versuche</h3><div class="scroll"><table class="liste"><tr><th>Versuch</th><th>Datum</th><th>Punkte</th><th>Status</th><th></th></tr>
+      ${abgaben.map((a, i) => `<tr><td>${a.versuch}</td><td>${datum(a.erstellt)}</td>
+        <td><b>${zahl(APP.punkteVon(a))}</b> / ${zahl(quest.max_punkte)}</td>
+        <td>${a.manuell_offen ? "⏳ Freitext wird noch bewertet" : "✔ fertig bewertet"}${a.lp_kommentar ? `<br><span class="klein">💬 ${esc(a.lp_kommentar)}</span>` : ""}</td>
+        <td><button class="zweit" data-i="${i}">ansehen</button></td></tr>`).join("")}
+      </table></div>`;
+    v.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => versuchZeigen(abgaben[b.dataset.i]));
+  }
+
+  // ---------- Eingabefelder ----------
+  function eingabe(feld, nr, k) {
+    const w = document.createElement("span");
+    w.className = "eingabe"; w.dataset.nr = nr; w.dataset.k = k; w.dataset.typ = feld.typ;
+    if (feld.typ === "wahl") {
+      w.innerHTML = `<select aria-label="Auswahl ${esc(nr)}-${k + 1}"><option value="">– wählen –</option>${feld.optionen.map((o, i) => `<option value="${i}">${esc(o)}</option>`).join("")}</select>`;
+    } else if (feld.typ === "mehrfach") {
+      w.innerHTML = `<span class="mehrfach">${feld.optionen.map((o, i) => `<label><input type="checkbox" value="${i}"> ${esc(o)}</label>`).join("")}</span>`;
+    } else if (feld.typ === "zahl") {
+      w.innerHTML = `<input type="text" inputmode="decimal" size="8" aria-label="Zahl ${esc(nr)}-${k + 1}">`;
+    } else {
+      w.innerHTML = `<input type="text" size="18" aria-label="Antwort ${esc(nr)}">`;
+    }
+    return w;
+  }
+
+  function frageBauen(f) {
+    const d = document.createElement("section");
+    d.className = "frage"; d.dataset.nr = f.nr;
+    if (f.typ === "info") { d.innerHTML = f.html; return d; }
+    d.innerHTML = `<div class="frage-kopf"><h3>${esc(f.titel || "Teil " + f.nr)}</h3><span class="punkte-tag">${zahl(f.max)} Punkte</span></div><div class="inhalt">${f.html}</div>`;
+    const inh = d.querySelector(".inhalt");
+    if (f.typ === "luecken") {
+      inh.querySelectorAll("span.feld").forEach(s => s.replaceWith(eingabe(f.felder[+s.dataset.feld], f.nr, +s.dataset.feld)));
+    } else if (f.typ === "zuordnung") {
+      const t = document.createElement("table");
+      f.felder.forEach((fe, k) => {
+        const tr = t.insertRow(), a = tr.insertCell(), b = tr.insertCell();
+        a.innerHTML = `<b>${fe.label}</b>`; b.append(eingabe(fe, f.nr, k));
+      });
+      inh.append(t);
+    } else if (f.typ === "kurz") {
+      inh.append(eingabe(f.felder[0], f.nr, 0));
+    } else if (f.typ === "text") {
+      const w = document.createElement("div");
+      w.className = "eingabe"; w.style.display = "block"; w.dataset.nr = f.nr; w.dataset.k = 0; w.dataset.typ = "text";
+      w.innerHTML = `<textarea aria-label="Antwort Teil ${esc(f.nr)}"></textarea><div class="woerter"></div>`;
+      const ta = w.querySelector("textarea"), wz = w.querySelector(".woerter");
+      const zaehlen = () => { const n = (ta.value.trim().match(/\S+/g) || []).length; wz.textContent = `${n} Wörter` + (f.min_woerter ? ` (verlangt: ${f.min_woerter}–${f.max_woerter || "…"})` : ""); };
+      ta.addEventListener("input", zaehlen); w.zaehlen = zaehlen; zaehlen();
+      inh.append(w);
+    }
+    return d;
+  }
+
+  function wertLesen(w) {
+    const t = w.dataset.typ;
+    if (t === "wahl") { const v = w.querySelector("select").value; return v === "" ? null : +v; }
+    if (t === "mehrfach") return [...w.querySelectorAll("input:checked")].map(c => +c.value);
+    if (t === "zahl") { const s = w.querySelector("input").value.replace(/['’\s]/g, "").replace(",", "."); return s === "" || isNaN(+s) ? null : +s; }
+    if (t === "text") return w.querySelector("textarea").value;
+    return w.querySelector("input").value;
+  }
+  function wertSetzen(w, v) {
+    const t = w.dataset.typ;
+    if (v == null) return;
+    if (t === "wahl") w.querySelector("select").value = String(v);
+    else if (t === "mehrfach") w.querySelectorAll("input").forEach(c => c.checked = v.includes(+c.value));
+    else if (t === "zahl") w.querySelector("input").value = String(v).replace(".", ",");
+    else if (t === "text") { w.querySelector("textarea").value = v; w.zaehlen && w.zaehlen(); }
+    else w.querySelector("input").value = v;
+  }
+  function sammeln(box) {
+    const a = {};
+    box.querySelectorAll(".eingabe").forEach(w => { (a[w.dataset.nr] = a[w.dataset.nr] || [])[+w.dataset.k] = wertLesen(w); });
+    return a;
+  }
+  function fuellen(box, antworten) {
+    box.querySelectorAll(".eingabe").forEach(w => wertSetzen(w, (antworten[w.dataset.nr] || [])[+w.dataset.k]));
+  }
+
+  // ---------- Formular / Ansicht ----------
+  function fragenBox(titel) {
+    const box = document.getElementById("fragen");
+    box.hidden = false; box.innerHTML = `<h2>${titel}</h2>`;
+    I.fragen.forEach(f => box.append(frageBauen(f)));
+    return box;
+  }
+
+  function formular(entwurf) {
+    const nr = abgaben.length + 1;
+    const box = fragenBox(`Versuch ${nr} von ${quest.versuche}`);
+    if (entwurf) fuellen(box, entwurf);
+    box.addEventListener("input", () => APP.speicherSchreiben(ENTWURF, sammeln(box)));
+    box.addEventListener("change", () => APP.speicherSchreiben(ENTWURF, sammeln(box)));
+    const fuss = document.createElement("div");
+    fuss.className = "frage";
+    fuss.innerHTML = `<p class="klein">Deine Eingaben werden auf diesem Gerät zwischengespeichert. Erst «Abgeben» schickt sie ab.</p><button class="haupt" id="abgeben">Versuch ${nr} abgeben</button> <span id="status" class="klein" aria-live="polite"></span>`;
+    box.append(fuss);
+    document.getElementById("abgeben").onclick = async () => {
+      const antworten = sammeln(box);
+      let leer = 0;
+      box.querySelectorAll(".eingabe").forEach(w => { const v = wertLesen(w); if (v == null || v === "" || (Array.isArray(v) && !v.length)) leer++; });
+      const kurzText = I.fragen.filter(f => f.typ === "text" && f.min_woerter).some(f => ((antworten[f.nr] || [""])[0].trim().match(/\S+/g) || []).length < f.min_woerter);
+      let frage = `Versuch ${nr} von ${quest.versuche} jetzt abgeben? Danach kannst du nichts mehr ändern.`;
+      if (leer) frage = `${leer} ${leer === 1 ? "Feld ist" : "Felder sind"} noch leer.\n` + frage;
+      if (kurzText) frage = "Dein Text ist kürzer als verlangt.\n" + frage;
+      if (!confirm(frage)) return;
+      const knopf = document.getElementById("abgeben"), st = document.getElementById("status");
+      knopf.disabled = true; st.textContent = "Wird abgegeben …";
+      try {
+        const r = await DB.abgeben(quest.id, antworten);
+        APP.speicherSchreiben(ENTWURF, null);
+        abgaben = await DB.abgaben({ quest: quest.id, user: ich.id });
+        kopfZeigen(); verlaufZeigen();
+        versuchZeigen(abgaben.find(a => a.versuch === r.versuch) || abgaben[abgaben.length - 1], true);
+        window.scrollTo({ top: document.getElementById("fragen").offsetTop - 10, behavior: "smooth" });
+      } catch (e) { st.textContent = "Fehler: " + e.message; knopf.disabled = false; }
+    };
+  }
+
+  function versuchZeigen(a, frisch) {
+    const box = fragenBox(`Versuch ${a.versuch} · ${zahl(APP.punkteVon(a))} von ${zahl(quest.max_punkte)} Punkten`);
+    fuellen(box, a.antworten);
+    box.querySelectorAll("input, select, textarea").forEach(e => e.disabled = true);
+    for (const f of I.fragen) {
+      const d = a.details[f.nr], sec = box.querySelector(`.frage[data-nr="${CSS.escape(f.nr)}"]`);
+      if (!d || !sec) continue;
+      const tag = sec.querySelector(".punkte-tag");
+      if (d.manuell) {
+        tag.textContent = a.lp_punkte != null ? `${zahl(a.lp_punkte)} / ${zahl(d.max)} Punkte (Lehrperson)` : `⏳ ${zahl(d.max)} Punkte – bewertet die Lehrperson`;
+      } else {
+        tag.textContent = `${zahl(d.punkte)} / ${zahl(d.max)} Punkte`;
+        tag.classList.add(d.punkte >= d.max - 0.05 ? "ok" : d.punkte > 0 ? "teil" : "falsch");
+        sec.querySelectorAll(".eingabe").forEach(w => {
+          const s = (d.felder || [])[+w.dataset.k];
+          if (s != null) w.classList.add(s >= 0.99 ? "ok" : s > 0 ? "teil" : "falsch");
+        });
+      }
+      if (d.feedback) { const fb = document.createElement("div"); fb.className = "feedback"; fb.innerHTML = "💡 " + d.feedback; sec.append(fb); }
+    }
+    const rest = quest.versuche - abgaben.length;
+    const fuss = document.createElement("div");
+    fuss.className = "frage zusammenfassung";
+    fuss.innerHTML = `${frisch ? `<p class="meldung ok">Abgegeben! Automatisch bewertet: <b>${zahl(a.auto_punkte)}</b> Punkte.${a.manuell_offen ? " Den Freitext bewertet deine Lehrperson." : ""}</p>` : ""}
+      <p>${rest > 0 ? `Du hast noch ${rest} ${rest === 1 ? "Versuch" : "Versuche"}. Der beste zählt.` : "Alle Versuche gebraucht. Der beste zählt."}
+      ${rest > 0 ? "" : " Das Feedback zu den Aufgaben siehst du oben."}</p>
+      <a class="haupt" href="karte.html">Zur Karte</a> ${rest > 0 ? `<button class="zweit" id="neu">Neuer Versuch</button>` : ""}`;
+    box.append(fuss);
+    const neu = document.getElementById("neu");
+    if (neu) neu.onclick = () => { formular(null); window.scrollTo({ top: document.getElementById("fragen").offsetTop - 10 }); };
+  }
+
+  try { await laden(); } catch (e) { APP.meldung("Fehler beim Laden: " + e.message); }
+})();
+</script>
+</body>
+</html>
