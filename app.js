@@ -32,6 +32,15 @@
     async abgeben(quest, antworten) { return pruefe(await sb.rpc("abgeben", { p_quest: quest, p_antworten: antworten })); },
     async bewerten(id, punkte, kommentar) { return pruefe(await sb.rpc("bewerten", { p_abgabe: id, p_punkte: punkte, p_kommentar: kommentar || null })); },
     async versuchLoeschen(id) { return pruefe(await sb.rpc("versuch_loeschen", { p_abgabe: id })); },
+    // Sanduhren (Bonus für einen 2. Versuch)
+    async bonus(f = {}) {
+      let q = sb.from("bonus").select("*").order("erstellt");
+      if (f.user) q = q.eq("user_id", f.user);
+      return pruefe(await q);
+    },
+    async sanduhrEinsetzen(quest) { return pruefe(await sb.rpc("sanduhr_einsetzen", { p_quest: quest })); },
+    async bonusVergeben(user, grund, anzahl) { return pruefe(await sb.rpc("bonus_vergeben", { p_user: user, p_grund: grund || null, p_anzahl: anzahl || 1 })); },
+    async bonusLoeschen(id) { return pruefe(await sb.rpc("bonus_loeschen", { p_bonus: id })); },
   };
 
   function meldung(text) {

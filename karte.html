@@ -707,8 +707,11 @@ async function start() {
   try {
     const ich = await APP.brauche();
     document.getElementById("wer").textContent = "👤 " + ich.kuerzel;
-    const [quests, abg] = await Promise.all([APP.DB.quests(), APP.DB.abgaben({ user: ich.id })]);
+    const [quests, abg, boni] = await Promise.all([APP.DB.quests(), APP.DB.abgaben({ user: ich.id }), APP.DB.bonus({ user: ich.id })]);
     quests.forEach(x => { if (x.aktiv) ONLINE.add(x.id); });
+    const frei = boni.filter(b => !b.eingesetzt_bei).length;
+    document.getElementById("wer").textContent = `👤 ${ich.kuerzel} · ⏳ ${frei} ${frei === 1 ? "Sanduhr" : "Sanduhren"}`;
+    document.getElementById("wer").title = "Eine Sanduhr gibt dir bei einer Quest einen zweiten Versuch.";
     BESTE = APP.besteJeQuest(abg);
     Object.keys(BESTE).forEach(i => erledigt.add(i));
     if (ich.rolle === "lehrer") {   // Lehrperson: alle Portale offen, Umschalter und Übersicht

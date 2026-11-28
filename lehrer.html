@@ -28,7 +28,7 @@
 <main class="breit">
   <div class="karte-box">
     <h2>Fortschritt der Klasse</h2>
-    <p class="klein">Pro Quest die beste Punktzahl. ⏳ = Freitext noch nicht bewertet. In Klammern die Anzahl Versuche.</p>
+    <p class="klein">Pro Quest die beste Punktzahl. 🕓 = Freitext noch nicht bewertet. In Klammern die Anzahl Versuche.</p>
     <div class="scroll" id="tabelle">Lädt …</div>
     <p><button class="zweit" id="csv">Als Excel-Tabelle (CSV) speichern</button></p>
   </div>
@@ -57,10 +57,10 @@
   let ich;
   try { ich = await APP.brauche("lehrer"); } catch (e) { return; }
   document.getElementById("abmelden").onclick = async () => { await DB.abmelden(); location.href = "index.html"; };
-  let profile = [], quests = [], abgaben = [], loes = {};
+  let profile = [], quests = [], abgaben = [], loes = {}, boni = [];
 
   async function laden() {
-    [profile, quests, abgaben] = await Promise.all([DB.profile(), DB.quests(), DB.abgaben()]);
+    [profile, quests, abgaben, boni] = await Promise.all([DB.profile(), DB.quests(), DB.abgaben(), DB.bonus()]);
     loes = Object.fromEntries((await DB.loesungen()).map(l => [l.quest_id, l.daten]));
     tabelle(); bewerten(); alle();
   }
@@ -71,7 +71,7 @@
   function tabelle() {
     const m = {};
     for (const a of abgaben) (m[a.user_id] = m[a.user_id] || []).push(a);
-    const kopf = `<tr><th>Kürzel</th>${quests.map(q => `<th title="${esc(q.titel)}">${esc(q.id)}<br><span class="klein">max ${zahl(q.max_punkte)}</span></th>`).join("")}<th>Total</th></tr>`;
+    const kopf = `<tr><th>Kürzel</th>${quests.map(q => `<th title="${esc(q.titel)}">${esc(q.id)}<br><span class="klein">max ${zahl(q.max_punkte)}</span></th>`).join("")}<th>Total</th><th title="frei / eingesetzt">⏳ Sanduhren</th></tr>`;
     const zeilen = lernende().map(p => {
       const b = APP.besteJeQuest(m[p.id] || []);
       let total = 0;
@@ -79,13 +79,28 @@
         const e = b[q.id];
         if (!e) return "<td>–</td>";
         total += e.beste;
-        return `<td class="${e.offen ? "zelle-offen" : ""}">${e.offen ? "⏳ " : ""}<b>${zahl(e.beste)}</b> <span class="klein">(${e.versuche})</span></td>`;
+        return `<td class="${e.offen ? "zelle-offen" : ""}">${e.offen ? "🕓 " : ""}<b>${zahl(e.beste)}</b> <span class="klein">(${e.versuche})</span></td>`;
       }).join("");
-      return `<tr><td><b>${esc(p.kuerzel)}</b></td>${zellen}<td><b>${zahl(total)}</b></td></tr>`;
+      const meine = boni.filter(b => b.user_id === p.id), frei = meine.filter(b => !b.eingesetzt_bei);
+      const titel = meine.map(b => `${b.eingesetzt_bei ? "eingesetzt bei " + b.eingesetzt_bei : "frei"}${b.grund ? " – " + b.grund : ""}`).join("\n");
+      return `<tr><td><b>${esc(p.kuerzel)}</b></td>${zellen}<td><b>${zahl(total)}</b></td>
+        <td title="${esc(titel)}"><b>${frei.length}</b> <span class="klein">/ ${meine.length - frei.length}</span>
+          <button class="zweit" data-plus="${p.id}" title="Sanduhr vergeben" style="padding:2px 8px;font-size:.8rem">+1</button>
+          ${frei.length ? `<button class="zweit" data-minus="${frei[frei.length - 1].id}" title="eine freie Sanduhr zurücknehmen" style="padding:2px 8px;font-size:.8rem">−1</button>` : ""}</td></tr>`;
     }).join("");
-    document.getElementById("tabelle").innerHTML = lernende().length
-      ? `<table class="liste">${kopf}${zeilen}</table>`
+    const t = document.getElementById("tabelle");
+    t.innerHTML = lernende().length
+      ? `<table class="liste">${kopf}${zeilen}</table><p class="klein">⏳ Sanduhren: frei / eingesetzt. Eine Sanduhr gibt bei einer Quest einen zweiten Versuch (höchstens einen pro Quest). Mit der Maus auf die Zahl zeigen = Begründungen.</p>`
       : `<p>Noch keine Lernenden-Konten. Siehe unten «Konten der Lernenden».</p>`;
+    t.querySelectorAll("[data-plus]").forEach(b => b.onclick = async () => {
+      const grund = prompt(`Sanduhr für ${kuerzel(b.dataset.plus)} – wofür? (z. B. «Bonus-Rätsel gelöst»)`, "");
+      if (grund === null) return;
+      try { await DB.bonusVergeben(b.dataset.plus, grund.trim(), 1); await laden(); } catch (e) { alert("Fehler: " + e.message); }
+    });
+    t.querySelectorAll("[data-minus]").forEach(b => b.onclick = async () => {
+      if (!confirm("Eine freie Sanduhr zurücknehmen?")) return;
+      try { await DB.bonusLoeschen(+b.dataset.minus); await laden(); } catch (e) { alert("Fehler: " + e.message); }
+    });
   }
 
   function textFragen(questId) { return ((loes[questId] || {}).fragen || []).filter(f => f.typ === "text"); }
@@ -130,7 +145,7 @@
     const liste = [...abgaben].reverse();
     box.innerHTML = `<table class="liste"><tr><th>Datum</th><th>Kürzel</th><th>Quest</th><th>Versuch</th><th>Auto</th><th>Lehrperson</th><th>Total</th><th></th></tr>
       ${liste.map((a, i) => `<tr><td>${datum(a.erstellt)}</td><td>${esc(kuerzel(a.user_id))}</td><td>${esc(a.quest_id)}</td><td>${a.versuch}</td>
-        <td>${zahl(a.auto_punkte)}</td><td>${a.lp_punkte != null ? zahl(a.lp_punkte) : a.manuell_offen ? "⏳" : "–"}</td>
+        <td>${zahl(a.auto_punkte)}</td><td>${a.lp_punkte != null ? zahl(a.lp_punkte) : a.manuell_offen ? "🕓" : "–"}</td>
         <td><b>${zahl(APP.punkteVon(a))}</b> / ${zahl(qmax(a.quest_id))}</td>
         <td>${textFragen(a.quest_id).length ? `<button class="zweit" data-bew="${i}">Bewerten</button> ` : ""}<button class="zweit" data-del="${i}">Löschen</button></td></tr>`).join("")}</table>
       <div id="einzel"></div>`;

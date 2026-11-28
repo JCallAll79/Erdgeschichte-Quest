@@ -24,10 +24,11 @@
 (async () => {
   const { DB, esc, zahl, datum } = APP;
   const id = new URLSearchParams(location.search).get("id") || "";
-  let ich, quest, abgaben;
+  let ich, quest, abgaben, boni = [], ONLINE = new Set();
   try {
     ich = await APP.brauche();
     quest = await DB.quest(id);
+    (await DB.quests()).forEach(x => { if (x.aktiv) ONLINE.add(x.id); });
   } catch (e) { if (!/nicht (angemeldet|verbunden)/.test(e.message)) APP.meldung("Fehler: " + e.message); return; }
   const kopf = document.getElementById("kopfbox");
   if (!quest) { kopf.innerHTML = `<h2>Diese Quest ist noch nicht online.</h2><p><a class="zweit" href="karte.html">Zurück zur Karte</a></p>`; return; }
@@ -35,19 +36,29 @@
   document.getElementById("kopftitel").textContent = "⟡ " + quest.id + " · " + quest.titel;
   const I = quest.inhalt, ENTWURF = `entwurf:${ich.id}:${quest.id}`;
 
+  // Versuche: Grundversuche + eingesetzte Sanduhren bei dieser Quest
+  const sanduhrHier = () => boni.some(b => b.eingesetzt_bei === quest.id);
+  const freieSanduhren = () => boni.filter(b => !b.eingesetzt_bei).length;
+  const erlaubt = () => quest.versuche + boni.filter(b => b.eingesetzt_bei === quest.id).length;
+
   async function laden() {
-    abgaben = await DB.abgaben({ quest: quest.id, user: ich.id });
+    [abgaben, boni] = await Promise.all([DB.abgaben({ quest: quest.id, user: ich.id }), DB.bonus({ user: ich.id })]);
     kopfZeigen(); verlaufZeigen();
-    if (abgaben.length < quest.versuche) formular(APP.speicherLesen(ENTWURF));
+    if (abgaben.length < erlaubt()) formular(APP.speicherLesen(ENTWURF));
     else if (abgaben.length) versuchZeigen(abgaben[abgaben.length - 1]);
   }
 
   function kopfZeigen() {
-    const rest = quest.versuche - abgaben.length;
+    const rest = erlaubt() - abgaben.length, frei = freieSanduhren();
     const mat = (I.material || []).map(m => `<li>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.titel)}</a>` : esc(m.titel)}${m.hinweis ? ` <span class="klein">(${esc(m.hinweis)})</span>` : ""}</li>`).join("");
+    const vt = (I.vertiefung || []).map(v => `<li>${esc(v.thema)} → ${ONLINE.has(v.id)
+        ? `<a href="quest.html?id=${encodeURIComponent(v.id)}">«${esc(v.name)}» (${esc(v.id)})</a>`
+        : `«${esc(v.name)}» (${esc(v.id)}) <span class="klein">– auf der Karte, bald online</span>`}</li>`).join("");
     kopf.innerHTML = `${I.intro || `<h2>${esc(quest.titel)}</h2>`}
       ${mat ? `<h3 style="margin-top:14px">Material</h3><ul class="material">${mat}</ul>` : ""}
-      <p class="klein">Höchstpunktzahl ${zahl(quest.max_punkte)} · Versuche: ${quest.versuche}, der beste zählt · noch <b>${rest}</b> ${rest === 1 ? "Versuch" : "Versuche"} übrig</p>`;
+      ${vt ? `<div class="vertiefung"><b>🔎 Mehr erfahren?</b> Diese Quests vertiefen ein Thema:<ul>${vt}</ul></div>` : ""}
+      <p class="klein">Höchstpunktzahl ${zahl(quest.max_punkte)} · ${quest.versuche === 1 ? "1 Versuch" : quest.versuche + " Versuche"}${sanduhrHier() ? " + 1 mit Sanduhr" : ""}, der beste zählt · noch <b>${rest}</b> ${rest === 1 ? "Versuch" : "Versuche"} übrig
+        · ⏳ Deine Sanduhren: <b>${frei}</b></p>`;
     if (window.QUESTGEBER) QUESTGEBER.einbauen(kopf);
   }
 
@@ -58,7 +69,7 @@
     v.innerHTML = `<h3>Deine Versuche</h3><div class="scroll"><table class="liste"><tr><th>Versuch</th><th>Datum</th><th>Punkte</th><th>Status</th><th></th></tr>
       ${abgaben.map((a, i) => `<tr><td>${a.versuch}</td><td>${datum(a.erstellt)}</td>
         <td><b>${zahl(APP.punkteVon(a))}</b> / ${zahl(quest.max_punkte)}</td>
-        <td>${a.manuell_offen ? "⏳ Freitext wird noch bewertet" : "✔ fertig bewertet"}${a.lp_kommentar ? `<br><span class="klein">💬 ${esc(a.lp_kommentar)}</span>` : ""}</td>
+        <td>${a.manuell_offen ? "🕓 Freitext wird noch bewertet" : "✔ fertig bewertet"}${a.lp_kommentar ? `<br><span class="klein">💬 ${esc(a.lp_kommentar)}</span>` : ""}</td>
         <td><button class="zweit" data-i="${i}">ansehen</button></td></tr>`).join("")}
       </table></div>`;
     v.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => versuchZeigen(abgaben[b.dataset.i]));
@@ -145,7 +156,7 @@
 
   function formular(entwurf) {
     const nr = abgaben.length + 1;
-    const box = fragenBox(`Versuch ${nr} von ${quest.versuche}`);
+    const box = fragenBox(erlaubt() === 1 ? "Dein Versuch" : `Versuch ${nr} von ${erlaubt()}`);
     if (entwurf) fuellen(box, entwurf);
     box.addEventListener("input", () => APP.speicherSchreiben(ENTWURF, sammeln(box)));
     box.addEventListener("change", () => APP.speicherSchreiben(ENTWURF, sammeln(box)));
@@ -158,7 +169,7 @@
       let leer = 0;
       box.querySelectorAll(".eingabe").forEach(w => { const v = wertLesen(w); if (v == null || v === "" || (Array.isArray(v) && !v.length)) leer++; });
       const kurzText = I.fragen.filter(f => f.typ === "text" && f.min_woerter).some(f => ((antworten[f.nr] || [""])[0].trim().match(/\S+/g) || []).length < f.min_woerter);
-      let frage = `Versuch ${nr} von ${quest.versuche} jetzt abgeben? Danach kannst du nichts mehr ändern.`;
+      let frage = `${erlaubt() === 1 ? "Quest" : `Versuch ${nr} von ${erlaubt()}`} jetzt abgeben? Danach kannst du nichts mehr ändern.`;
       if (leer) frage = `${leer} ${leer === 1 ? "Feld ist" : "Felder sind"} noch leer.\n` + frage;
       if (kurzText) frage = "Dein Text ist kürzer als verlangt.\n" + frage;
       if (!confirm(frage)) return;
@@ -184,7 +195,7 @@
       if (!d || !sec) continue;
       const tag = sec.querySelector(".punkte-tag");
       if (d.manuell) {
-        tag.textContent = a.lp_punkte != null ? `${zahl(a.lp_punkte)} / ${zahl(d.max)} Punkte (Lehrperson)` : `⏳ ${zahl(d.max)} Punkte – bewertet die Lehrperson`;
+        tag.textContent = a.lp_punkte != null ? `${zahl(a.lp_punkte)} / ${zahl(d.max)} Punkte (Lehrperson)` : `🕓 ${zahl(d.max)} Punkte – bewertet die Lehrperson`;
       } else {
         tag.textContent = `${zahl(d.punkte)} / ${zahl(d.max)} Punkte`;
         tag.classList.add(d.punkte >= d.max - 0.05 ? "ok" : d.punkte > 0 ? "teil" : "falsch");
@@ -195,16 +206,33 @@
       }
       if (d.feedback) { const fb = document.createElement("div"); fb.className = "feedback"; fb.innerHTML = "💡 " + d.feedback; sec.append(fb); }
     }
-    const rest = quest.versuche - abgaben.length;
+    const rest = erlaubt() - abgaben.length, frei = freieSanduhren();
+    const kannSanduhr = rest <= 0 && frei > 0 && !sanduhrHier();
     const fuss = document.createElement("div");
     fuss.className = "frage zusammenfassung";
-    fuss.innerHTML = `${frisch ? `<p class="meldung ok">Abgegeben! Automatisch bewertet: <b>${zahl(a.auto_punkte)}</b> Punkte.${a.manuell_offen ? " Den Freitext bewertet deine Lehrperson." : ""}</p>` : ""}
-      <p>${rest > 0 ? `Du hast noch ${rest} ${rest === 1 ? "Versuch" : "Versuche"}. Der beste zählt.` : "Alle Versuche gebraucht. Der beste zählt."}
-      ${rest > 0 ? "" : " Das Feedback zu den Aufgaben siehst du oben."}</p>
-      <a class="haupt" href="karte.html">Zur Karte</a> ${rest > 0 ? `<button class="zweit" id="neu">Neuer Versuch</button>` : ""}`;
+    fuss.innerHTML = `${frisch ? `<p class="meldung ok">Abgegeben! Automatisch bewertet: <b>${zahl(a.auto_punkte)}</b> Punkte.${a.manuell_offen ? " Den Freitext bewertet deine Lehrperson." : ""} Das Feedback siehst du oben bei den Aufgaben.</p>` : ""}
+      <p>${rest > 0 ? `Du hast noch ${rest} ${rest === 1 ? "Versuch" : "Versuche"}. Der beste zählt.`
+        : kannSanduhr ? `Dein Versuch ist gebraucht. Du hast <b>${frei} ${frei === 1 ? "Sanduhr" : "Sanduhren"}</b> ⏳ – setze eine ein, um die Zeit zurückzudrehen und einen zweiten Versuch zu bekommen. Der bessere Versuch zählt.`
+        : sanduhrHier() ? "Du hast hier schon eine Sanduhr eingesetzt. Der bessere Versuch zählt."
+        : "Dein Versuch ist gebraucht. Einen zweiten Versuch gibt es nur mit einer Sanduhr ⏳ – die kannst du in den Quests gewinnen."}</p>
+      <a class="haupt" href="karte.html">Zur Karte</a>
+      ${rest > 0 ? `<button class="zweit" id="neu">Neuer Versuch</button>` : ""}
+      ${kannSanduhr ? `<button class="zweit" id="sanduhr">⏳ Sanduhr einsetzen</button>` : ""}
+      <span id="sanduhr-status" class="klein" aria-live="polite"></span>`;
     box.append(fuss);
     const neu = document.getElementById("neu");
     if (neu) neu.onclick = () => { formular(null); window.scrollTo({ top: document.getElementById("fragen").offsetTop - 10 }); };
+    const su = document.getElementById("sanduhr");
+    if (su) su.onclick = async () => {
+      if (!confirm(`Eine Sanduhr einsetzen? Du bekommst bei dieser Quest einen zweiten Versuch. Danach hast du noch ${frei - 1} ${frei - 1 === 1 ? "Sanduhr" : "Sanduhren"}.`)) return;
+      su.disabled = true;
+      try {
+        await DB.sanduhrEinsetzen(quest.id);
+        boni = await DB.bonus({ user: ich.id });
+        kopfZeigen(); verlaufZeigen(); formular(null);
+        window.scrollTo({ top: document.getElementById("fragen").offsetTop - 10, behavior: "smooth" });
+      } catch (e) { document.getElementById("sanduhr-status").textContent = "Fehler: " + e.message; su.disabled = false; }
+    };
   }
 
   try { await laden(); } catch (e) { APP.meldung("Fehler beim Laden: " + e.message); }
