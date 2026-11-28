@@ -8,6 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="questgeber.js"></script>
 </head>
 <body>
 <header class="kopf">
@@ -47,6 +48,7 @@
     kopf.innerHTML = `${I.intro || `<h2>${esc(quest.titel)}</h2>`}
       ${mat ? `<h3 style="margin-top:14px">Material</h3><ul class="material">${mat}</ul>` : ""}
       <p class="klein">Höchstpunktzahl ${zahl(quest.max_punkte)} · Versuche: ${quest.versuche}, der beste zählt · noch <b>${rest}</b> ${rest === 1 ? "Versuch" : "Versuche"} übrig</p>`;
+    if (window.QUESTGEBER) QUESTGEBER.einbauen(kopf);
   }
 
   function verlaufZeigen() {

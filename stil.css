@@ -46,3 +46,33 @@ table.liste th { background:#efe5cc; }
 .woerter { font-size:.8rem; color:var(--muted); }
 .material a { color:var(--acc); font-weight:600; }
 .zusammenfassung { font-size:1.05rem; }
+
+/* Questgeber-Figur mit Sprechblase */
+.questgeber { display:flex; gap:18px; align-items:flex-end; margin:-16px -18px 14px; padding:16px 18px 0; background:linear-gradient(#f3e8cc, var(--card)); border-radius:12px 12px 0 0; overflow:hidden; }
+.qg-figur { flex:0 0 170px; }
+.qg-figur svg { display:block; width:170px; height:auto; }
+.qg-rede { flex:1; padding-bottom:18px; min-width:0; }
+.qg-name { font-family:Georgia, serif; color:var(--acc); font-size:1.1rem; margin:0 0 6px 14px; }
+.qg-name small { color:var(--muted); font-style:italic; font-size:.85rem; }
+.qg-blase { position:relative; background:#fff; border:2px solid #c99a3a; border-radius:18px; padding:12px 16px; font-size:1.05rem; line-height:1.55; box-shadow:0 3px 10px rgba(0,0,0,.12); }
+.qg-blase::before { content:""; position:absolute; left:-16px; bottom:26px; border:14px solid transparent; border-right-color:#c99a3a; border-left:0; }
+.qg-blase::after { content:""; position:absolute; left:-12px; bottom:28px; border:12px solid transparent; border-right-color:#fff; border-left:0; }
+.qg-knoepfe { margin-top:10px; display:flex; gap:8px; }
+.qg-knoepfe button { background:var(--acc); color:#fff; border:0; border-radius:999px; padding:8px 16px; font-size:.95rem; cursor:pointer; }
+.qg-knoepfe .qg-stopp { background:#fff; color:var(--acc); border:1px solid var(--acc); }
+.qg-koerper { transform-origin:100px 330px; animation:qg-atmen 4s ease-in-out infinite; }
+@keyframes qg-atmen { 0%,100% { transform:translateY(0) } 50% { transform:translateY(-2px) } }
+.qg-lider { transform-origin:100px 108px; transform:scaleY(0); animation:qg-blinzeln 5s infinite; }
+@keyframes qg-blinzeln { 0%,94%,100% { transform:scaleY(0) } 96% { transform:scaleY(1) } }
+.qg-mund-auf { display:none; }
+.questgeber.spricht .qg-mund-zu { display:none; }
+.questgeber.spricht .qg-mund-auf { display:inline; animation:qg-reden .22s ease-in-out infinite alternate; transform-origin:100px 131px; }
+@keyframes qg-reden { from { transform:scaleY(.35) } to { transform:scaleY(1) } }
+.qg-sand { animation:qg-rieseln 6s linear infinite; transform-origin:100px 262px; }
+@keyframes qg-rieseln { from { transform:scaleY(1) } to { transform:scaleY(.25) } }
+@media (prefers-reduced-motion: reduce) { .qg-koerper, .qg-lider, .qg-sand, .questgeber.spricht .qg-mund-auf { animation:none; } }
+@media (max-width:600px) {
+  .questgeber { flex-direction:column; align-items:center; }
+  .qg-figur { flex-basis:auto; } .qg-figur svg { width:130px; }
+  .qg-blase::before, .qg-blase::after { display:none; }
+}
