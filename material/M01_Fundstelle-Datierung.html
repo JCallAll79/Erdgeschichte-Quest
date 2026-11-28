@@ -13,8 +13,8 @@
   header p { margin:4px 0 0; font-size:.9rem; opacity:.9; }
   main { display:grid; grid-template-columns: minmax(0,3fr) minmax(260px,2fr); gap:16px; padding:16px; max-width:1200px; margin:auto; }
   @media (max-width:820px){ main { grid-template-columns:1fr; } }
-  .szene { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px; }
-  svg { width:100%; height:auto; display:block; }
+  .szene { position:relative; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px; }
+  .szene svg { width:100%; height:auto; display:block; }
   .hot { cursor:pointer; }
   .hot circle.ring { fill:#c0392b; stroke:#fff; stroke-width:3; }
   .hot.besucht circle.ring { fill:#2e7d32; }
@@ -22,22 +22,78 @@
   .hot text { font-size:13px; fill:#fff; font-weight:700; pointer-events:none; }
   .karte { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
   .karte h2 { margin:0 0 6px; font-size:1.1rem; color:var(--acc); }
-  .chip { display:inline-block; margin:3px 4px 3px 0; padding:3px 9px; border-radius:999px; font-size:.85rem; color:#fff; }
+  .chip { display:inline-block; margin:3px 4px 3px 0; padding:4px 10px; border-radius:999px; font-size:.85rem; color:#fff; border:0; font:inherit; font-size:.85rem; cursor:pointer; }
+  .chip:hover, .chip:focus { outline:3px solid #ffe08a; }
+  .chip::after { content:" ⓘ"; opacity:.85; }
   .hinweis { color:var(--muted); font-size:.9rem; }
   .fortschritt { margin-top:10px; font-size:.9rem; }
+  .vertiefung { background:#fff4d6; border-left:4px solid #f2b632; border-radius:4px; padding:7px 10px; font-size:.9rem; }
   section.lex { grid-column:1 / -1; }
   table { width:100%; border-collapse:collapse; font-size:.9rem; }
   th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
-  .zeit { position:relative; height:16px; background:#ece4d2; border-radius:3px; min-width:160px; }
-  .zeit span { position:absolute; top:0; bottom:0; border-radius:3px; }
-  .achse { display:flex; justify-content:space-between; font-size:.75rem; color:var(--muted); }
-  button.tab { border:1px solid var(--line); background:#fff; padding:6px 10px; border-radius:6px; cursor:pointer; margin-right:6px; }
+  /* Zeitachse: logarithmisch von 1 Jahr (10^0) bis 10 Mrd. Jahre (10^10), jeder Strich = 10-mal älter */
+  .zeit { position:relative; height:16px; border-radius:3px; min-width:200px;
+          background:#ece4d2 repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), #d3c6a8 calc(10% - 1px) 10%); }
+  .zeit span { position:absolute; top:2px; bottom:2px; border-radius:3px; }
+  .zeit .erde { position:absolute; top:-3px; bottom:-3px; width:2px; background:#2b2418; opacity:.6; }
+  .achse { position:relative; height:30px; min-width:200px; font-size:.72rem; color:var(--muted); font-weight:400; }
+  .achse span { position:absolute; top:0; transform:translateX(-50%); white-space:nowrap; }
+  .achse span::before { content:""; display:block; width:1px; height:5px; background:#9c8f74; margin:0 auto 1px; }
+  .achse span.erde { top:15px; color:#2b2418; }
+  .achse span.erde::before { display:none; }
+  /* Animationen in der Szene */
+  .lava-fluss { stroke-dasharray:300; stroke-dashoffset:300; animation:lava-fliesst 14s linear infinite; }
+  @keyframes lava-fliesst {
+    0% { stroke-dashoffset:300; stroke:#ffb02e; }
+    30% { stroke-dashoffset:0; stroke:#ff6a00; }
+    55% { stroke-dashoffset:0; stroke:#d9401a; }
+    80% { stroke-dashoffset:0; stroke:#5a3a2c; }
+    97% { stroke-dashoffset:0; stroke:#3a302a; opacity:1; }
+    100% { stroke-dashoffset:0; stroke:#3a302a; opacity:0; }
+  }
+  .lava-fluss.lava-glut { animation:lava-fliesst 14s linear infinite, glut 14s linear infinite; }
+  @keyframes glut { 0%,30% { opacity:.9 } 60% { opacity:.4 } 80%,100% { opacity:0 } }
+  .krater { animation:krater 2.5s ease-in-out infinite alternate; }
+  @keyframes krater { from { opacity:.55 } to { opacity:1 } }
+  .rauch circle { animation:rauch 5s linear infinite; opacity:0; }
+  @keyframes rauch { 0% { transform:translate(0,0) scale(.4); opacity:0 } 15% { opacity:.55 } 100% { transform:translate(22px,-110px) scale(2.2); opacity:0 } }
+  .flamme { transform-origin:0 6px; animation:flackern .35s ease-in-out infinite alternate; }
+  @keyframes flackern { from { transform:scale(1,1) } to { transform:scale(.92,1.12) } }
+  .skelett { cursor:pointer; }
+  .skelett.redet .schaedel { animation:wackeln .25s ease-in-out infinite alternate; transform-origin:0 6px; }
+  @keyframes wackeln { from { transform:rotate(-6deg) } to { transform:rotate(6deg) } }
+  @media (prefers-reduced-motion: reduce) {
+    .lava-fluss { animation:none; stroke-dashoffset:0; stroke:#d9401a; } .lava-glut, .krater, .flamme, .skelett.redet .schaedel { animation:none; }
+    .rauch circle { animation:none; opacity:.3; }
+  }
+  /* Sprechblase Skelett */
+  .blase { position:absolute; left:3%; bottom:15%; max-width:60%; background:#fff; border:2px solid #6d5a4d; border-radius:16px; padding:10px 14px; font-size:1rem; box-shadow:0 3px 10px rgba(0,0,0,.2); opacity:0; transform:translateY(8px); transition:opacity .25s, transform .25s; pointer-events:none; }
+  .blase.sichtbar { opacity:1; transform:none; }
+  .blase::after { content:""; position:absolute; left:24px; bottom:-14px; border:12px solid transparent; border-top-color:#6d5a4d; border-bottom:0; }
+  .blase b { display:block; font-size:.8rem; color:var(--muted); }
+  /* Erklärungsfenster */
+  dialog { border:0; border-radius:14px; padding:0; max-width:760px; width:calc(100% - 24px); box-shadow:0 10px 40px rgba(0,0,0,.35); color:var(--ink); }
+  dialog::backdrop { background:rgba(20,15,10,.55); }
+  .dlg-kopf { padding:14px 18px; color:#fff; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .dlg-kopf h2 { margin:0; font-size:1.2rem; }
+  .dlg-kopf button { background:rgba(255,255,255,.2); color:#fff; border:0; border-radius:8px; padding:6px 10px; font-size:1rem; cursor:pointer; }
+  .dlg-inhalt { padding:14px 18px 18px; display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:16px; background:var(--card); }
+  @media (max-width:700px){ .dlg-inhalt { grid-template-columns:1fr; } }
+  .dlg-inhalt h3 { margin:10px 0 4px; font-size:.95rem; color:var(--acc); }
+  .dlg-inhalt p, .dlg-inhalt ul { margin:0 0 6px; font-size:.93rem; line-height:1.5; }
+  .dlg-inhalt ul { padding-left:18px; }
+  .anim { background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px; align-self:start; }
+  .anim svg { width:100%; height:auto; display:block; }
+  .anim .stand { font-size:.85rem; min-height:3.2em; margin:6px 2px; }
+  .anim .tasten { display:flex; gap:6px; flex-wrap:wrap; }
+  .anim .tasten button { border:1px solid var(--acc); background:#fff; color:var(--acc); border-radius:999px; padding:5px 12px; cursor:pointer; font-size:.85rem; }
+  .anim .tasten button.haupt { background:var(--acc); color:#fff; }
 </style>
 </head>
 <body>
 <header>
   <h1>Fundstelle: Wie alt ist was?</h1>
-  <p>Klicke auf die roten Punkte. Notiere zu jedem Objekt die passende(n) Datierungsmethode(n) und trage sie danach im Test ein.</p>
+  <p>Klicke auf die roten Punkte. Notiere zu jedem Objekt die passende(n) Datierungsmethode(n) und trage sie danach im Test ein. Klicke auf eine Methode, um mehr zu erfahren.</p>
 </header>
 <main>
   <div class="szene">
@@ -45,13 +101,24 @@
       <defs>
         <linearGradient id="himmel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bcd7e8"/><stop offset="1" stop-color="#eef3e8"/></linearGradient>
         <linearGradient id="see" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fa3b8"/><stop offset="1" stop-color="#3f7184"/></linearGradient>
+        <filter id="leuchten" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
       </defs>
       <rect width="800" height="480" fill="url(#himmel)"/>
       <!-- Vulkan -->
       <path d="M380 260 L500 70 L540 70 L680 260 Z" fill="#6d5a4d"/>
       <path d="M500 70 Q520 40 540 70 Z" fill="#3a2f28"/>
-      <path d="M515 60 q-20 -30 5 -50 q25 -15 20 -40" stroke="#9a9a9a" stroke-width="10" fill="none" opacity=".5"/>
-      <path d="M505 75 L470 150 L490 150 L455 230" stroke="#2b2420" stroke-width="9" fill="none"/>
+      <ellipse class="krater" cx="520" cy="66" rx="18" ry="6" fill="#ff7a1a" filter="url(#leuchten)"/>
+      <ellipse cx="520" cy="68" rx="14" ry="4" fill="#ffb02e"/>
+      <!-- ältere, erstarrte Lavaströme -->
+      <path d="M530 75 Q560 140 590 180 Q610 210 640 250" stroke="#3a302a" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <path d="M505 75 L470 150 L490 150 L455 230" stroke="#2b2420" stroke-width="9" fill="none" stroke-linejoin="round"/>
+      <!-- frische Lava: fliesst und erstarrt -->
+      <path class="lava-glut lava-fluss" d="M514 72 Q505 105 494 132 Q480 165 468 195 Q456 225 440 252" stroke="#ff6a00" stroke-width="18" fill="none" stroke-linecap="round" filter="url(#leuchten)"/>
+      <path class="lava-fluss" d="M514 72 Q505 105 494 132 Q480 165 468 195 Q456 225 440 252" stroke="#ff6a00" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <!-- Vulkanrauch -->
+      <g class="rauch" transform="translate(520 55)" fill="#9a9a9a">
+        <circle r="10" style="animation-delay:0s"/><circle r="12" style="animation-delay:1.7s"/><circle r="9" style="animation-delay:3.4s"/>
+      </g>
       <!-- Felswand mit Schichten -->
       <path d="M0 140 L210 110 L290 260 L0 260 Z" fill="#b59a76"/>
       <path d="M0 175 L228 145" stroke="#8f7656" stroke-width="5"/>
@@ -65,12 +132,17 @@
       <ellipse cx="660" cy="397" rx="14" ry="17" fill="#c89a63"/>
       <ellipse cx="660" cy="397" rx="9" ry="11" fill="none" stroke="#7a5233" stroke-width="2"/>
       <ellipse cx="660" cy="397" rx="4" ry="5" fill="none" stroke="#7a5233" stroke-width="2"/>
-      <!-- Lagerfeuer mit Holzscheiten -->
+      <!-- Lagerfeuer mit Holzscheiten und Rauch -->
+      <g class="rauch" transform="translate(300 350)" fill="#8d8d8d">
+        <circle r="7" style="animation-delay:0s"/><circle r="8" style="animation-delay:1.2s"/><circle r="6" style="animation-delay:2.5s"/><circle r="7" style="animation-delay:3.7s"/>
+      </g>
       <g transform="translate(300 380)">
         <rect x="-45" y="8" width="90" height="12" rx="5" fill="#5b3a22" transform="rotate(12)"/>
         <rect x="-45" y="8" width="90" height="12" rx="5" fill="#6a4428" transform="rotate(-12)"/>
-        <path d="M-18 6 Q-8 -40 0 -20 Q8 -50 18 6 Z" fill="#e6862e"/>
-        <path d="M-8 6 Q0 -20 8 6 Z" fill="#f6d04d"/>
+        <g class="flamme">
+          <path d="M-18 6 Q-8 -40 0 -20 Q8 -50 18 6 Z" fill="#e6862e"/>
+          <path d="M-8 6 Q0 -20 8 6 Z" fill="#f6d04d"/>
+        </g>
         <circle cx="-55" cy="20" r="9" fill="#888"/><circle cx="55" cy="20" r="9" fill="#888"/><circle cx="0" cy="30" r="9" fill="#888"/>
       </g>
       <!-- Tonkrug -->
@@ -78,8 +150,12 @@
       <rect x="176" y="350" width="32" height="12" rx="3" fill="#9c5530"/>
       <path d="M160 395 h64" stroke="#e7b07f" stroke-width="3"/>
       <!-- Skelett -->
-      <g transform="translate(90 445)" stroke="#f1ece0" stroke-width="5" stroke-linecap="round" fill="none">
-        <circle cx="0" cy="0" r="11" fill="#f1ece0" stroke="none"/>
+      <g class="skelett" id="skelett" transform="translate(90 445)" stroke="#f1ece0" stroke-width="5" stroke-linecap="round" fill="none">
+        <rect x="-16" y="-24" width="135" height="50" fill="transparent" stroke="none"/>
+        <g class="schaedel">
+          <circle cx="0" cy="0" r="11" fill="#f1ece0" stroke="none"/>
+          <circle cx="-3" cy="-2" r="2.4" fill="#6d5a4d" stroke="none"/><circle cx="4" cy="-2" r="2.4" fill="#6d5a4d" stroke="none"/>
+        </g>
         <path d="M12 2 L80 6"/><path d="M28 -6 L30 12 M42 -6 L44 12 M56 -5 L58 12"/>
         <path d="M80 6 L110 -6 M80 6 L112 16"/><path d="M30 4 L42 -18 M32 6 L46 24"/>
       </g>
@@ -93,6 +169,7 @@
       <!-- Hotspots -->
       <g id="hotspots"></g>
     </svg>
+    <div class="blase" id="blase" aria-live="polite"><b>Skelett</b><span></span></div>
   </div>
 
   <div class="karte" id="karte" aria-live="polite">
@@ -103,28 +180,75 @@
 
   <section class="karte lex">
     <h2>Methoden-Lexikon</h2>
-    <p class="hinweis">Die Balken zeigen, wie weit eine Methode zurückreicht (logarithmische Achse: jeder Strich = 10-mal älter).</p>
+    <p class="hinweis">Klicke auf eine Methode für eine ausführliche Erklärung mit Animation. Die Balken zeigen, wie weit eine Methode zurückreicht. Die Achse ist logarithmisch: Jeder Strich bedeutet 10-mal älter.</p>
     <table>
-      <thead><tr><th>Methode</th><th>Grundprinzip</th><th style="width:38%">Datierungszeitraum</th></tr></thead>
+      <thead><tr><th>Methode</th><th>Grundprinzip</th><th style="width:40%">Datierungszeitraum (Jahre vor heute)<div class="achse" id="achse"></div></th></tr></thead>
       <tbody id="lexikon"></tbody>
     </table>
-    <div class="achse" style="margin-left:62%"><span>10 J.</span><span>1000</span><span>100 000</span><span>10 Mio.</span><span>1 Mrd.</span></div>
+    <p class="hinweis" style="margin:8px 0 0">▍ Die dunkle senkrechte Linie in den Balken markiert das <b>Alter der Erde</b> (4,6 Mrd. Jahre) – älter kann nichts auf der Erde sein.</p>
   </section>
 </main>
 
+<dialog id="info" aria-labelledby="info-titel">
+  <div class="dlg-kopf" id="info-kopf"><h2 id="info-titel"></h2><button type="button" id="info-zu" aria-label="Schliessen">✕</button></div>
+  <div class="dlg-inhalt"><div id="info-text"></div><div class="anim" id="info-anim"></div></div>
+</dialog>
+
 <script>
+// ---------- Methoden ----------
 const M = {
-  dendro: { name:"Dendrochronologie", farbe:"#d9822b", von:1, bis:12000, prinzip:"Vergleicht das Muster aus breiten und schmalen Jahrringen mit einer langen Jahrring-Chronologie." },
-  c14:    { name:"C14-Methode (Radiokarbon)", farbe:"#7b3fa0", von:100, bis:50000, prinzip:"Lebewesen nehmen radioaktiven Kohlenstoff (C14) auf. Nach dem Tod zerfällt er mit einer Halbwertszeit von rund 5700 Jahren." },
-  tl:     { name:"Thermolumineszenz", farbe:"#e0533a", von:100, bis:500000, prinzip:"Minerale speichern Strahlung aus der Umgebung. Beim Erhitzen geben sie diese als Licht ab. Gemessen wird die Zeit seit dem letzten starken Erhitzen (Brennen, Feuer)." },
-  amino:  { name:"Aminosäuredatierung", farbe:"#b08a2e", von:1000, bis:1000000, prinzip:"Eiweissbausteine in Knochen und Schalen wandeln sich nach dem Tod langsam um. Je weiter die Umwandlung, desto älter." },
-  arar:   { name:"Argon-Argon-Methode", farbe:"#a83246", von:2000, bis:4.5e9, prinzip:"Verfeinerte Kalium-Argon-Methode: Das Argon wird im Labor in zwei Formen gemessen. Sehr genau, auch für junge Vulkangesteine." },
-  kar:    { name:"Kalium-Argon-Methode", farbe:"#c2185b", von:100000, bis:4.5e9, prinzip:"Radioaktives Kalium zerfällt zu Argon. Die Uhr startet, wenn Lava erstarrt und das Gas nicht mehr entweichen kann." },
-  upb:    { name:"Uran-Blei-Methode", farbe:"#5c2a7e", von:1e6, bis:4.6e9, prinzip:"Uran zerfällt sehr langsam zu Blei, z. B. in Zirkon-Kristallen. Ideal für sehr alte Gesteine bis zum Alter der Erde." }
+  dendro: { name:"Dendrochronologie", farbe:"#d9822b", von:1, bis:12000, anim:"dendro", vertiefung:"Sidequest S05 «Archiv der Jahrringe»: Jahrringe selbst messen und kreuzdatieren",
+    prinzip:"Vergleicht das Muster aus breiten und schmalen Jahrringen mit einer langen Jahrring-Chronologie.",
+    lang:`<p>Ein Baum bildet jedes Jahr einen Jahrring: <b>breit</b> in guten Jahren (warm, feucht), <b>schmal</b> in schlechten (trocken, kalt). Alle Bäume einer Region erleben dasselbe Wetter und zeigen darum dasselbe Muster.</p>
+      <p>Fachleute haben Hölzer von lebenden Bäumen, alten Balken und Moorhölzern überlappend aneinandergereiht. So entstand eine lückenlose <b>Jahrring-Chronologie</b>, in Mitteleuropa über 12 000 Jahre lang.</p>
+      <h3>So wird gemessen</h3><p>Man misst die Ringbreiten der Probe und schiebt das Muster entlang der Chronologie, bis es passt. Dann kennt man das Jahr jedes Rings – oft <b>aufs Jahr genau</b>.</p>
+      <h3>Geeignete Funde</h3><ul><li>Holz mit mindestens rund 50 Jahrringen: Balken, Pfähle von Pfahlbauten, Baumstämme</li></ul>
+      <h3>Grenzen</h3><ul><li>Nur Holz mit genügend Ringen; Holzkohle zeigt die Ringe meist nicht mehr</li><li>Die Jahrringe dienen auch zum Eichen der C14-Methode.</li></ul>` },
+  c14: { name:"C14-Methode (Radiokarbon)", farbe:"#7b3fa0", von:100, bis:50000, anim:"zerfall", hwz:5730, mutter:"C-14", tochter:"N-14", vertiefung:"Sidequest S04 «Radiokarbon-Labor»: Zerfalls-Experiment und Halbwertszeit rechnen",
+    prinzip:"Lebewesen nehmen radioaktiven Kohlenstoff (C14) auf. Nach dem Tod zerfällt er mit einer Halbwertszeit von rund 5700 Jahren.",
+    lang:`<p>In der Luft entsteht laufend radioaktiver Kohlenstoff <b>C-14</b>. Pflanzen nehmen ihn mit dem CO₂ auf, Tiere und Menschen über die Nahrung. Solange ein Lebewesen lebt, ist der C-14-Anteil gleich wie in der Luft.</p>
+      <p>Nach dem <b>Tod</b> kommt kein neues C-14 dazu. Das vorhandene zerfällt zu Stickstoff (N-14). Nach <b>5730 Jahren</b> (Halbwertszeit) ist noch die Hälfte da, nach 11 460 Jahren ein Viertel, nach 17 190 Jahren ein Achtel …</p>
+      <h3>So wird gemessen</h3><p>Man bestimmt, wie viel C-14 im Verhältnis zum normalen Kohlenstoff (C-12) noch vorhanden ist. Heute reichen dafür wenige Milligramm.</p>
+      <h3>Geeignete Funde</h3><ul><li>Holz, Holzkohle, Knochen, Samen, Stoffe, Muschelschalen – alles, was einmal gelebt hat</li></ul>
+      <h3>Grenzen</h3><ul><li>Nach rund 50 000 Jahren ist zu wenig C-14 übrig (unter 0,3 %).</li><li>Funktioniert nicht bei Gesteinen und nicht bei Dinosaurierknochen.</li></ul>` },
+  tl: { name:"Thermolumineszenz", farbe:"#e0533a", von:100, bis:500000, anim:"tl",
+    prinzip:"Minerale speichern Strahlung aus der Umgebung. Beim Erhitzen geben sie diese als Licht ab. Gemessen wird die Zeit seit dem letzten starken Erhitzen (Brennen, Feuer).",
+    lang:`<p>Kristalle wie Quarz und Feldspat werden ständig von schwacher natürlicher Strahlung aus dem Boden getroffen. Dabei bleiben <b>Elektronen in winzigen Fehlstellen</b> des Kristalls gefangen – wie Wasser, das sich in einem Eimer sammelt. Je länger, desto mehr.</p>
+      <p>Wird das Material stark <b>erhitzt</b> (über rund 500 °C), werden die Elektronen frei und senden dabei <b>Licht</b> aus. Der Eimer ist dann leer, die Uhr steht auf null. Genau das passierte beim Brennen eines Tonkrugs oder wenn Feuerstein im Feuer lag.</p>
+      <h3>So wird gemessen</h3><p>Im Labor wird die Probe erhitzt und das Licht gemessen. Zusammen mit der Strahlung am Fundort ergibt sich die Zeit seit dem letzten Erhitzen.</p>
+      <h3>Geeignete Funde</h3><ul><li>Keramik, Ziegel, gebrannter Feuerstein, verbrannte Steine einer Feuerstelle</li></ul>
+      <h3>Grenzen</h3><ul><li>Nur Material, das einmal stark erhitzt wurde</li><li>Weniger genau (rund 5–10 %)</li></ul>` },
+  amino: { name:"Aminosäuredatierung", farbe:"#b08a2e", von:1000, bis:1000000, anim:"amino",
+    prinzip:"Eiweissbausteine in Knochen und Schalen wandeln sich nach dem Tod langsam um. Je weiter die Umwandlung, desto älter.",
+    lang:`<p>Eiweisse bestehen aus Aminosäuren. Diese gibt es in zwei spiegelbildlichen Formen, <b>L</b> und <b>D</b> – wie eine linke und eine rechte Hand. Lebewesen bauen nur die <b>L-Form</b> ein.</p>
+      <p>Nach dem Tod kippen die L-Formen langsam in D-Formen um, bis beide gleich häufig sind (50 : 50). Je mehr D-Formen, desto älter die Probe.</p>
+      <h3>So wird gemessen</h3><p>Man bestimmt das Verhältnis von D zu L in der Probe.</p>
+      <h3>Geeignete Funde</h3><ul><li>Knochen, Zähne, Muschel- und Eierschalen</li></ul>
+      <h3>Grenzen</h3><ul><li>Die Umwandlung ist bei Wärme schneller – die Methode muss mit einer anderen Methode geeicht werden.</li></ul>` },
+  arar: { name:"Argon-Argon-Methode", farbe:"#a83246", von:2000, bis:4.5e9, anim:"zerfall", hwz:1.25e9, mutter:"K-40", tochter:"Ar-40",
+    prinzip:"Verfeinerte Kalium-Argon-Methode: Das Argon wird im Labor in zwei Formen gemessen. Sehr genau, auch für junge Vulkangesteine.",
+    lang:`<p>Die Argon-Argon-Methode beruht auf dem gleichen Zerfall wie die Kalium-Argon-Methode: <b>Kalium-40 zerfällt zu Argon-40</b> (Halbwertszeit 1,25 Mrd. Jahre).</p>
+      <p>Der Trick: Die Probe wird zuerst in einem Reaktor bestrahlt. Dabei wird ein Teil des Kaliums zu einer anderen Argon-Art (Ar-39). Nun muss man <b>nur noch Argon messen</b> – beide Arten im gleichen Durchgang.</p>
+      <h3>Vorteile</h3><ul><li>Sehr genau, schon winzige Kristalle genügen</li><li>Die Probe wird schrittweise erhitzt; so merkt man, ob Argon verloren ging.</li><li>Funktioniert auch bei jungen Vulkangesteinen (ab einigen 1000 Jahren).</li></ul>
+      <h3>Geeignete Funde</h3><ul><li>Vulkangesteine, Vulkanasche (z. B. Schichten unter und über Fossilien)</li></ul>` },
+  kar: { name:"Kalium-Argon-Methode", farbe:"#c2185b", von:100000, bis:4.5e9, anim:"zerfall", hwz:1.25e9, mutter:"K-40", tochter:"Ar-40",
+    prinzip:"Radioaktives Kalium zerfällt zu Argon. Die Uhr startet, wenn Lava erstarrt und das Gas nicht mehr entweichen kann.",
+    lang:`<p>Viele Gesteine enthalten Kalium. Ein kleiner Teil davon ist radioaktives <b>Kalium-40</b>, das sehr langsam zu dem Gas <b>Argon-40</b> zerfällt (Halbwertszeit 1,25 Mrd. Jahre).</p>
+      <p>Solange Lava flüssig ist, entweicht das Gas. <b>Erstarrt die Lava</b>, bleibt jedes neu gebildete Argon im Gestein gefangen: Die Uhr beginnt zu laufen. Schau in der Landschaft zu, wie die Lava erstarrt!</p>
+      <h3>So wird gemessen</h3><p>Man misst, wie viel Kalium-40 und wie viel Argon-40 im Gestein stecken. Je mehr Argon, desto älter.</p>
+      <h3>Geeignete Funde</h3><ul><li>Vulkangesteine und Vulkanasche</li></ul>
+      <h3>Grenzen</h3><ul><li>Wird das Gestein später erhitzt, entweicht Argon – das Alter erscheint zu jung.</li><li>Für sehr junge Gesteine zu ungenau.</li></ul>` },
+  upb: { name:"Uran-Blei-Methode", farbe:"#5c2a7e", von:1e6, bis:4.6e9, anim:"zerfall", hwz:4.47e9, mutter:"U-238", tochter:"Pb-206",
+    prinzip:"Uran zerfällt sehr langsam zu Blei, z. B. in Zirkon-Kristallen. Ideal für sehr alte Gesteine bis zum Alter der Erde.",
+    lang:`<p><b>Uran-238</b> zerfällt über viele Zwischenschritte zu <b>Blei-206</b> – extrem langsam: Die Halbwertszeit beträgt <b>4,47 Milliarden Jahre</b>, etwa das Alter der Erde.</p>
+      <p>Das winzige Mineral <b>Zirkon</b> baut beim Kristallisieren Uran ein, aber kein Blei. Alles Blei, das man später darin findet, ist also durch Zerfall entstanden.</p>
+      <h3>So wird gemessen</h3><p>Man bestimmt das Verhältnis von Blei zu Uran. Zur Kontrolle gibt es eine zweite Uhr im gleichen Kristall: Uran-235 zerfällt zu Blei-207.</p>
+      <h3>Geeignete Funde</h3><ul><li>Sehr alte Gesteine wie Granit, Zirkonkristalle</li><li>Die ältesten Zirkone der Erde (Australien) sind rund 4,4 Mrd. Jahre alt.</li></ul>
+      <h3>Grenzen</h3><ul><li>Für junge Funde ungeeignet (unter rund 1 Mio. Jahre)</li></ul>` },
 };
 const O = [
-  { id:"fels",   x:110, y:190, titel:"Gesteine (Felswand)", m:["upb","kar"], text:"Sehr alte magmatische oder umgewandelte Gesteine enthalten Minerale wie Zirkon, die beim Kristallisieren Uran einschliessen." },
-  { id:"vulkan", x:470, y:160, titel:"Vulkangesteine (Lava)", m:["kar","arar"], text:"Erstarrt Lava, wird Argon im Gestein eingeschlossen. Ab dann zählt die Kalium-Argon-Uhr." },
+  { id:"fels",   x:110, y:190, titel:"Gesteine (Felswand)", m:["upb","kar"], text:"Sehr alte magmatische oder umgewandelte Gesteine enthalten Minerale wie Zirkon, die beim Kristallisieren Uran einschliessen.", vertiefung:"Zusatzquest Z01 «Steinbruch des Detektivs»: Gesteine selbst bestimmen" },
+  { id:"vulkan", x:470, y:160, titel:"Vulkangesteine (Lava)", m:["kar","arar"], text:"Erstarrt Lava, wird Argon im Gestein eingeschlossen. Ab dann zählt die Kalium-Argon-Uhr. Schau zu, wie die frische Lava erstarrt!" },
   { id:"stamm",  x:560, y:396, titel:"Baumstamm", m:["dendro","c14"], text:"Holz enthält Kohlenstoff aus der Luft – und Jahrringe, die man mit einer Chronologie vergleichen kann." },
   { id:"feuer",  x:300, y:405, titel:"Holzscheite (Feuerstelle)", m:["c14"], text:"Verkohltes Holz ist organisches Material. Jahrringe sind in Holzkohle meist nicht mehr gut sichtbar." },
   { id:"krug",   x:192, y:395, titel:"Tonkrug, Keramik", m:["tl"], text:"Ton wurde beim Brennen stark erhitzt. Damit wurde die gespeicherte Strahlung gelöscht und die Uhr auf null gestellt." },
@@ -133,7 +257,10 @@ const O = [
 ];
 const besucht = new Set();
 try { JSON.parse(localStorage.getItem("fundstelle-besucht")||"[]").forEach(i => besucht.add(i)); } catch(e) {}
+const chip = k => `<button type="button" class="chip" data-m="${k}" style="background:${M[k].farbe}">${M[k].name}</button>`;
+document.addEventListener("click", e => { const c = e.target.closest(".chip"); if (c) oeffnen(c.dataset.m); });
 
+// ---------- Hotspots ----------
 const g = document.getElementById("hotspots"), NS = "http://www.w3.org/2000/svg";
 O.forEach((o, i) => {
   const h = document.createElementNS(NS, "g");
@@ -147,16 +274,16 @@ O.forEach((o, i) => {
   h.addEventListener("click", zeige);
   h.addEventListener("keydown", e => { if (e.key==="Enter" || e.key===" ") { e.preventDefault(); zeige(); } });
 });
-
 function wahl(o, h) {
   besucht.add(o.id); h.classList.add("besucht");
   try { localStorage.setItem("fundstelle-besucht", JSON.stringify([...besucht])); } catch(e) {}
-  const chips = o.m.map(k => `<span class="chip" style="background:${M[k].farbe}">${M[k].name}</span>`).join("");
   document.getElementById("karte").innerHTML =
-    `<h2>${o.titel}</h2><p>${o.text}</p><p><b>Geeignete Methoden:</b><br>${chips}</p>
-     <p class="hinweis">Im Lexikon unten findest du Grundprinzip und Zeitraum jeder Methode.</p>
+    `<h2>${o.titel}</h2><p>${o.text}</p><p><b>Geeignete Methoden:</b><br>${o.m.map(chip).join("")}</p>
+     ${o.vertiefung ? `<p class="vertiefung">🔎 <b>Mehr darüber?</b> ${o.vertiefung}</p>` : ""}
+     <p class="hinweis">Klicke auf eine Methode für Erklärung und Animation. Im Lexikon unten findest du alle Methoden.</p>
      <div class="fortschritt" id="fortschritt"></div>`;
   fortschritt();
+  if (o.id === "skelett") skelettRedet();
 }
 function fortschritt() {
   const el = document.getElementById("fortschritt");
@@ -164,15 +291,210 @@ function fortschritt() {
 }
 fortschritt();
 
-const lg = v => Math.log10(v), MIN = 1, MAX = 10;   // 10^1 … 10^10 Jahre
-const pos = v => Math.max(0, Math.min(100, (lg(v) - MIN) / (MAX - MIN) * 100));
-document.getElementById("lexikon").innerHTML = Object.values(M).map(m => {
-  const a = pos(Math.max(m.von, 10)), b = pos(m.bis);
-  const z = v => v >= 1e9 ? (v/1e9).toLocaleString("de-CH") + " Mrd." : v >= 1e6 ? (v/1e6).toLocaleString("de-CH") + " Mio." : v.toLocaleString("de-CH");
-  return `<tr><td><span class="chip" style="background:${m.farbe}">${m.name}</span></td><td>${m.prinzip}</td>
-    <td><div class="zeit"><span style="left:${a}%;width:${b-a}%;background:${m.farbe}"></span></div>
-    <div class="hinweis">ca. ${z(m.von)} bis ${z(m.bis)} Jahre</div></td></tr>`;
+// ---------- Skelett spricht (eigene Stimme: tief, männlich, Hochdeutsch) ----------
+const SPRUECHE = [
+  "Fass meine Knochen nicht an, du neuzeitlicher Mensch!",
+  "He! Ich lag hier ein paar tausend Jahre ganz bequem!",
+  "C-14 messen? Bitte nur am kleinen Zeh – der ist eh schon locker.",
+  "Ich bin nicht alt. Ich bin nur gut datiert.",
+  "Pass auf, wo du hintrittst – das ist mein Lieblingsknochen!",
+  "Na toll. Erst sterben, dann ausgegraben, und jetzt auch noch Prüfungsstoff.",
+];
+let spruchNr = 0, blasenTimer;
+function stimmeMaennlich() {
+  if (!("speechSynthesis" in window)) return null;
+  const w = v => (/de-DE/i.test(v.lang) ? 20 : 0) + (/natural|online/i.test(v.name) ? 10 : 0) + (/conrad|killian|florian|kasper|stefan|ralf|bernd|christoph|klaus|markus/i.test(v.name) ? 8 : 0);
+  return speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang)).sort((a, b) => w(b) - w(a))[0] || null;
+}
+if ("speechSynthesis" in window) speechSynthesis.getVoices();
+function skelettRedet() {
+  const text = SPRUECHE[spruchNr++ % SPRUECHE.length];
+  const b = document.getElementById("blase"), sk = document.getElementById("skelett");
+  b.querySelector("span").textContent = text;
+  b.classList.add("sichtbar"); sk.classList.add("redet");
+  clearTimeout(blasenTimer);
+  const t0 = Date.now();
+  const fertig = () => { clearTimeout(blasenTimer); sk.classList.remove("redet"); blasenTimer = setTimeout(() => b.classList.remove("sichtbar"), Math.max(1500, 4500 - (Date.now() - t0))); };
+  if ("speechSynthesis" in window) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text), s = stimmeMaennlich();
+    u.lang = s ? s.lang : "de-DE"; if (s) u.voice = s; u.pitch = 0.6; u.rate = 0.9;
+    u.onend = fertig; u.onerror = fertig;
+    speechSynthesis.speak(u);
+    blasenTimer = setTimeout(fertig, 9000);
+  } else { blasenTimer = setTimeout(() => { b.classList.remove("sichtbar"); sk.classList.remove("redet"); }, 4000); }
+}
+document.getElementById("skelett").addEventListener("click", skelettRedet);
+
+// ---------- Lexikon mit korrekter logarithmischer Zeitachse ----------
+const MIN = 0, MAX = 10;   // 10^0 = 1 Jahr … 10^10 = 10 Mrd. Jahre
+const pos = v => Math.max(0, Math.min(100, (Math.log10(Math.max(v, 1)) - MIN) / (MAX - MIN) * 100));
+const zahlTxt = v => v >= 1e9 ? (v/1e9).toLocaleString("de-CH") + " Mrd." : v >= 1e6 ? (v/1e6).toLocaleString("de-CH") + " Mio." : v.toLocaleString("de-CH");
+document.getElementById("achse").innerHTML =
+  [[1,"1"],[100,"100"],[1e4,"10 000"],[1e6,"1 Mio."],[1e8,"100 Mio."],[1e10,"10 Mrd."]]
+    .map(([v, t], i, a) => `<span style="left:${pos(v)}%;${i === 0 ? "transform:none" : i === a.length - 1 ? "transform:translateX(-100%)" : ""}">${t}</span>`).join("");
+document.getElementById("lexikon").innerHTML = Object.entries(M).map(([k, m]) => {
+  const a = pos(m.von), b = pos(m.bis);
+  return `<tr><td>${chip(k)}</td><td>${m.prinzip}</td>
+    <td><div class="zeit" title="${zahlTxt(m.von)} bis ${zahlTxt(m.bis)} Jahre"><span style="left:${a}%;width:${b - a}%;background:${m.farbe}"></span><i class="erde" style="left:${pos(4.6e9)}%"></i></div>
+    <div class="hinweis">ca. ${zahlTxt(m.von)} bis ${zahlTxt(m.bis)} Jahre</div></td></tr>`;
 }).join("");
+
+// ---------- Erklärungsfenster mit Animation ----------
+const dlg = document.getElementById("info");
+let anim = null;   // laufende Animation (Intervall)
+function stopp() { if (anim) { clearInterval(anim); anim = null; } }
+dlg.addEventListener("close", stopp);
+document.getElementById("info-zu").onclick = () => dlg.close();
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+function oeffnen(k) {
+  const m = M[k]; stopp();
+  document.getElementById("info-kopf").style.background = m.farbe;
+  document.getElementById("info-titel").textContent = m.name;
+  document.getElementById("info-text").innerHTML = m.lang + `<p class="hinweis" style="margin-top:8px">Reichweite: ca. ${zahlTxt(m.von)} bis ${zahlTxt(m.bis)} Jahre</p>`
+    + (m.vertiefung ? `<p class="vertiefung">🔎 <b>Mehr darüber?</b> ${m.vertiefung} – auf der Karte im Archipel der Zeitmesser.</p>` : "");
+  const box = document.getElementById("info-anim");
+  ({ zerfall:animZerfall, tl:animTL, amino:animAmino, dendro:animDendro })[m.anim](box, m);
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+const jahre = v => v >= 1e9 ? (v/1e9).toFixed(2).replace(".", ",") + " Mrd. Jahre" : v >= 1e6 ? (v/1e6).toFixed(1).replace(".", ",") + " Mio. Jahre" : Math.round(v).toLocaleString("de-CH") + " Jahre";
+const svgEl = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+function rahmen(box, titel, tasten) {
+  box.innerHTML = `<b style="font-size:.9rem">${titel}</b><svg viewBox="0 0 300 300"></svg><div class="stand"></div><div class="tasten">${tasten}</div>`;
+  return { svg:box.querySelector("svg"), stand:box.querySelector(".stand"), tasten:box.querySelectorAll("button") };
+}
+
+// Radioaktiver Zerfall: 100 Mutteratome, Zerfall nach Halbwertszeit
+function animZerfall(box, m) {
+  const { svg, stand, tasten } = rahmen(box, `Animation: Zerfall ${m.mutter} → ${m.tochter}`, `<button class="haupt">▶ Start</button><button>↺ Neu</button>`);
+  const atome = [];
+  for (let i = 0; i < 100; i++) {
+    const c = svgEl("circle", { cx:24 + (i % 10) * 28, cy:24 + Math.floor(i / 10) * 25.5, r:10, fill:m.farbe });
+    svg.append(c); atome.push({ c, zerfallen:false });
+  }
+  svg.setAttribute("viewBox", "0 0 300 268");
+  let t = 0;
+  const zeigen = () => {
+    const rest = atome.filter(a => !a.zerfallen).length;
+    stand.innerHTML = `<span style="color:${m.farbe}">● ${m.mutter}: <b>${rest}</b></span> · <span style="color:#7c8f99">● ${m.tochter}: <b>${100 - rest}</b></span><br>
+      Zeit: <b>${t.toFixed(1).replace(".", ",")}</b> Halbwertszeiten = ${jahre(t * m.hwz)}`;
+  };
+  const neu = () => { stopp(); t = 0; atome.forEach(a => { a.zerfallen = false; a.c.setAttribute("fill", m.farbe); }); tasten[0].textContent = "▶ Start"; zeigen(); };
+  tasten[0].onclick = () => {
+    if (anim) { stopp(); tasten[0].textContent = "▶ Weiter"; return; }
+    tasten[0].textContent = "⏸ Pause";
+    const dt = 0.025, p = 1 - Math.pow(2, -dt);
+    anim = setInterval(() => {
+      t += dt;
+      atome.forEach(a => { if (!a.zerfallen && Math.random() < p) { a.zerfallen = true; a.c.setAttribute("fill", "#9fb3bf"); } });
+      zeigen();
+      if (t >= 5) { stopp(); tasten[0].textContent = "▶ Start"; stand.innerHTML += `<br><i>Nach jeder Halbwertszeit ist ungefähr die Hälfte zerfallen – aber welches Atom zerfällt, ist Zufall.</i>`; }
+    }, 60);
+  };
+  tasten[1].onclick = neu; neu();
+}
+
+// Thermolumineszenz: Elektronen füllen Fallen; Erhitzen setzt Licht frei
+function animTL(box, m) {
+  const { svg, stand, tasten } = rahmen(box, "Animation: Kristall mit Elektronenfallen", `<button class="haupt">⏳ Zeit vergehen lassen</button><button>🔥 Erhitzen</button>`);
+  svg.setAttribute("viewBox", "0 0 300 230");
+  svg.append(svgEl("rect", { x:10, y:10, width:280, height:210, rx:14, fill:"#eef0f4", stroke:"#b7bcc8" }));
+  const fallen = [];
+  for (let i = 0; i < 40; i++) {
+    const x = 32 + (i % 8) * 34, y = 34 + Math.floor(i / 8) * 40;
+    svg.append(svgEl("rect", { x:x - 9, y:y - 9, width:18, height:18, rx:4, fill:"none", stroke:"#9aa3b5", "stroke-dasharray":"3 2" }));
+    const e = svgEl("circle", { cx:x, cy:y, r:6, fill:"#3b6fd8", opacity:0 });
+    svg.append(e); fallen.push({ e, voll:false, x, y });
+  }
+  let jahre_ = 0, licht = 0;
+  const zeigen = (txt = "") => {
+    const n = fallen.filter(f => f.voll).length;
+    stand.innerHTML = `Gefangene Elektronen: <b>${n}</b> von 40 · Zeit seit dem Brennen: <b>${jahre_.toLocaleString("de-CH")}</b> Jahre${txt ? "<br>" + txt : ""}`;
+  };
+  tasten[0].onclick = () => {
+    stopp();
+    anim = setInterval(() => {
+      jahre_ += 250;
+      fallen.forEach(f => { if (!f.voll && Math.random() < 0.035) { f.voll = true; f.e.setAttribute("opacity", 1); } });
+      zeigen("Natürliche Strahlung aus dem Boden füllt die Fallen.");
+      if (jahre_ >= 15000) { stopp(); zeigen("Jetzt im Labor erhitzen!"); }
+    }, 80);
+  };
+  tasten[1].onclick = () => {
+    stopp();
+    const volle = fallen.filter(f => f.voll); licht = volle.length;
+    volle.forEach((f, i) => setTimeout(() => {
+      f.voll = false; f.e.setAttribute("opacity", 0);
+      const blitz = svgEl("circle", { cx:f.x, cy:f.y, r:4, fill:"#ffd84a" });
+      svg.append(blitz);
+      blitz.animate([{ r:4, opacity:1 }, { r:22, opacity:0 }], { duration:700, easing:"ease-out" }).onfinish = () => blitz.remove();
+    }, i * 60));
+    setTimeout(() => { zeigen(`💡 Lichtmenge: ${licht} Blitze → daraus berechnet man rund ${jahre_.toLocaleString("de-CH")} Jahre. Die Uhr steht wieder auf null.`); jahre_ = 0; }, volle.length * 60 + 700);
+  };
+  zeigen("Beim Brennen des Krugs wurden alle Fallen geleert (Uhr = 0).");
+}
+
+// Aminosäuren: L-Formen kippen zu D-Formen bis 50 : 50
+function animAmino(box, m) {
+  const { svg, stand, tasten } = rahmen(box, "Animation: L-Form → D-Form", `<button class="haupt">▶ Start</button><button>↺ Neu</button>`);
+  svg.setAttribute("viewBox", "0 0 300 250");
+  const mol = [];
+  for (let i = 0; i < 60; i++) {
+    const x = 25 + (i % 10) * 28, y = 25 + Math.floor(i / 10) * 32;
+    const c = svgEl("circle", { cx:x, cy:y, r:12, fill:"#4f9a4a" });
+    const t = svgEl("text", { x, y:y + 4.5, "text-anchor":"middle", "font-size":13, "font-weight":700, fill:"#fff" }); t.textContent = "L";
+    svg.append(c, t); mol.push({ c, t, d:false });
+  }
+  let jahre_ = 0;
+  const zeigen = () => { const d = mol.filter(x => x.d).length; stand.innerHTML = `<span style="color:#4f9a4a">● L: <b>${60 - d}</b></span> · <span style="color:#d9822b">● D: <b>${d}</b></span> · D/L = <b>${(d / Math.max(1, 60 - d)).toFixed(2).replace(".", ",")}</b><br>Zeit nach dem Tod: <b>${jahre_.toLocaleString("de-CH")}</b> Jahre (bei kühlem Klima)`; };
+  const setze = (x, d) => { x.d = d; x.c.setAttribute("fill", d ? "#d9822b" : "#4f9a4a"); x.t.textContent = d ? "D" : "L"; };
+  const neu = () => { stopp(); jahre_ = 0; mol.forEach(x => setze(x, false)); tasten[0].textContent = "▶ Start"; zeigen(); };
+  tasten[0].onclick = () => {
+    if (anim) { stopp(); tasten[0].textContent = "▶ Weiter"; return; }
+    tasten[0].textContent = "⏸ Pause";
+    anim = setInterval(() => {
+      jahre_ += 5000;
+      mol.forEach(x => { if (Math.random() < 0.02) setze(x, !x.d); });
+      zeigen();
+      if (jahre_ >= 600000) { stopp(); tasten[0].textContent = "▶ Start"; stand.innerHTML += "<br><i>Bei 50 : 50 ist das Gleichgewicht erreicht – älter kann man nicht mehr messen.</i>"; }
+    }, 70);
+  };
+  tasten[1].onclick = neu; neu();
+}
+
+// Dendrochronologie: Probe wird an der Chronologie entlanggeschoben, bis das Muster passt
+function animDendro(box, m) {
+  const { svg, stand, tasten } = rahmen(box, "Animation: Jahrring-Muster vergleichen", `<button class="haupt">▶ Muster suchen</button><button>↺ Neu</button>`);
+  svg.setAttribute("viewBox", "0 0 300 200");
+  let s = 7; const zuf = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  const START = 1400, N = 60, ref = Array.from({ length:N }, () => 1 + Math.floor(zuf() * 5));
+  const OFF = 38, LEN = 18, probe = ref.slice(OFF, OFF + LEN), B = 300 / N;
+  const strip = (y, werte, x0, farbe) => { const gr = svgEl("g", {}); werte.forEach((w, i) => gr.append(svgEl("rect", { x:x0 + i * B + 0.5, y:y + (5 - w) * 7, width:B - 1, height:w * 7, fill:farbe }))); return gr; };
+  const lbl = (x, y, t) => { const e = svgEl("text", { x, y, "font-size":11, fill:"#6b604c" }); e.textContent = t; svg.append(e); return e; };
+  lbl(0, 12, `Chronologie (Jahre ${START}–${START + N - 1})`);
+  svg.append(strip(18, ref, 0, "#a5713e"));
+  lbl(0, 82, "Probe aus dem Baumstamm (18 Ringe)");
+  const pg = strip(88, probe, 0, "#d9822b"); svg.append(pg);
+  const markierung = svgEl("rect", { x:0, y:16, width:LEN * B, height:110, fill:"none", stroke:"#2e7d32", "stroke-width":2.5, rx:4, opacity:0 }); svg.append(markierung);
+  const jahrLbl = lbl(0, 150, "");
+  let off = 0;
+  const passt = o => probe.reduce((n, w, i) => n + (ref[o + i] === w ? 1 : 0), 0);
+  const zeigen = () => { pg.setAttribute("transform", `translate(${off * B} 0)`); stand.innerHTML = `Übereinstimmung an dieser Stelle: <b>${passt(off)}</b> von ${LEN} Ringen`; };
+  const neu = () => { stopp(); off = 0; markierung.setAttribute("opacity", 0); jahrLbl.textContent = ""; zeigen(); };
+  tasten[0].onclick = () => {
+    stopp();
+    anim = setInterval(() => {
+      if (passt(off) === LEN) {
+        stopp(); markierung.setAttribute("x", off * B); markierung.setAttribute("opacity", 1);
+        jahrLbl.textContent = `✔ Passt! Innerster Ring: ${START + off}, äusserster Ring: ${START + off + LEN - 1}`;
+        stand.innerHTML = `Volle Übereinstimmung – der Baum wurde im Jahr <b>${START + off + LEN - 1}</b> gefällt (falls die Rinde erhalten ist).`;
+        return;
+      }
+      off = Math.min(off + 1, N - LEN); zeigen();
+    }, 220);
+  };
+  tasten[1].onclick = neu; neu();
+}
 </script>
 </body>
 </html>
