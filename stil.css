@@ -47,6 +47,12 @@ table.liste th { background:#efe5cc; }
 
 .foto-hinweis { background:#eef4fb; border-left:4px solid #3f7fc4; padding:6px 10px; border-radius:4px; font-size:.9rem; }
 
+/* S07: Erdgeschichte als ein Tag (24-h-Uhr) */
+.erdtag-uhr { margin:12px 0 4px; padding:10px; background:#fff; border:1px solid var(--line); border-radius:10px; }
+.erdtag-uhr svg { width:100%; max-width:620px; height:auto; display:block; margin:auto; }
+.uhr-legende { text-align:center; margin:6px 0 0; }
+@media (prefers-reduced-motion: reduce) { .uhr-zeiger { transition:none !important; } }
+
 /* Geschützte Bilder in Fragen */
 img.quest-bild { max-width:100%; height:auto; border-radius:6px; display:block; }
 td img.quest-bild { max-width:180px; }

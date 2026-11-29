@@ -61,7 +61,7 @@
       ${vt ? `<div class="vertiefung"><b>🔎 Mehr erfahren?</b> Diese Quests vertiefen ein Thema:<ul>${vt}</ul></div>` : ""}
       <p class="klein">Höchstpunktzahl ${zahl(quest.max_punkte)} · ${quest.versuche === 1 ? "1 Versuch" : quest.versuche + " Versuche"}${sanduhrHier() ? " + 1 mit Sanduhr" : ""}, der beste zählt · noch <b>${rest}</b> ${rest === 1 ? "Versuch" : "Versuche"} übrig
         · ⏳ Deine Sanduhren: <b>${frei}</b></p>`;
-    if (window.QUESTGEBER) QUESTGEBER.einbauen(kopf);
+    if (window.QUESTGEBER) QUESTGEBER.einbauen(kopf, { audio: I.audio || null });
     APP.bilderLaden(kopf);
     // Geschütztes Material (z. B. Text aus dem Originalblatt): Link erst beim Klick holen, gilt 1 Stunde
     kopf.querySelectorAll("a[data-geschuetzt]").forEach(a => a.onclick = async e => {
@@ -144,6 +144,80 @@
     return w;
   }
 
+  // S07: grosse 24-Stunden-Uhr «Erdgeschichte als ein Tag». Die Markierungen kommen aus den Eingabefeldern
+  // (data-leben-h, data-leben-min, data-kambrium, data-dinos, data-mensch = Feldnummer). Erdzeitalter-Ring erst nach der Abgabe.
+  function erdtagUhr(platz, nr) {
+    const D = platz.dataset, C = 170, R = 140, LX = 455, LY = 170, LR = 88;
+    const sec = () => platz.closest(".frage");
+    const wert = k => {
+      if (k == null) return null;
+      const e = sec().querySelector(`.eingabe[data-nr="${CSS.escape(nr)}"][data-k="${k}"] input`);
+      if (!e) return null;
+      const s = e.value.replace(/['’\s]/g, "").replace(",", ".");
+      return s === "" || isNaN(+s) ? null : +s;
+    };
+    const rad = g => g * Math.PI / 180;
+    const gross = (min, r) => { const a = rad(min / 1440 * 360 - 90); return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
+    const lupe = (x, r) => { const a = rad(x / 60 * 360 - 90); return [LX + r * Math.cos(a), LY + r * Math.sin(a)]; };
+    const zeit = min => { const t = Math.round(min * 60), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+      return `${h}:${String(m).padStart(2, "0")}${s ? ":" + String(s).padStart(2, "0") : ""}`; };
+    const bogen = (von, bis, r1, r2) => { const [a, b] = gross(von, r2), [c, d] = gross(bis, r2), [e, f] = gross(bis, r1), [g, h] = gross(von, r1), gr = (bis - von) > 720 ? 1 : 0;
+      return `M${a} ${b} A${r2} ${r2} 0 ${gr} 1 ${c} ${d} L${e} ${f} A${r1} ${r1} 0 ${gr} 0 ${g} ${h} Z`; };
+    let s = `<svg viewBox="0 0 560 330" role="img" aria-label="Die Erdgeschichte als ein Tag: 24-Stunden-Uhr">
+      <circle cx="${C}" cy="${C}" r="${R}" fill="#fffaf0" stroke="#8c3b2a" stroke-width="5"/><g class="uhr-ring"></g>`;
+    for (let h = 0; h < 24; h++) {
+      const [x1, y1] = gross(h * 60, R - (h % 6 ? 9 : 16)), [x2, y2] = gross(h * 60, R - 2), [tx, ty] = gross(h * 60, R - 30);
+      s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#2b2418" stroke-width="${h % 6 ? 1.5 : 3}"/>
+            <text x="${tx}" y="${ty + 4}" text-anchor="middle" font-size="${h % 6 ? 10 : 13}" font-weight="${h % 6 ? 400 : 700}" fill="#2b2418">${h || "0/24"}</text>`;
+    }
+    s += `<text x="${C}" y="${C + 46}" text-anchor="middle" font-size="11" fill="#6b604c">0:00 Entstehung der Erde</text>
+      <text x="${C}" y="${C + 60}" text-anchor="middle" font-size="11" fill="#6b604c">24:00 heute</text>
+      <g class="uhr-zeiger" style="transform-origin:${C}px ${C}px;transition:transform .9s cubic-bezier(.3,1.4,.5,1)">
+        <line x1="${C}" y1="${C + 14}" x2="${C}" y2="${C - R + 34}" stroke="#8c3b2a" stroke-width="4" stroke-linecap="round"/>
+        <circle cx="${C}" cy="${C - R + 34}" r="4" fill="#8c3b2a"/></g>
+      <circle cx="${C}" cy="${C}" r="7" fill="#8c3b2a"/>
+      <g class="uhr-marken"></g>
+      <text x="${LX}" y="${LY - LR - 22}" text-anchor="middle" font-size="12" font-weight="700" fill="#8c3b2a">🔍 Lupe: die letzte Stunde</text>
+      <circle cx="${LX}" cy="${LY}" r="${LR}" fill="#fffaf0" stroke="#c99a3a" stroke-width="4"/>`;
+    for (let x = 0; x < 60; x += 5) {
+      const [x1, y1] = lupe(x, LR - (x % 15 ? 6 : 12)), [x2, y2] = lupe(x, LR - 2);
+      s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#2b2418" stroke-width="${x % 15 ? 1 : 2.5}"/>`;
+    }
+    [["24:00", 0], ["23:15", 15], ["23:30", 30], ["23:45", 45]].forEach(([t, x]) => { const [tx, ty] = lupe(x, LR - 26); s += `<text x="${tx}" y="${ty + 4}" text-anchor="middle" font-size="10" fill="#2b2418">${t}</text>`; });
+    s += `<g class="uhr-lupe"></g></svg><p class="uhr-legende klein" aria-live="polite"></p>`;
+    platz.innerHTML = s;
+    const ring = platz.querySelector(".uhr-ring"), marken = platz.querySelector(".uhr-marken"), lupeG = platz.querySelector(".uhr-lupe"),
+          zeiger = platz.querySelector(".uhr-zeiger"), legende = platz.querySelector(".uhr-legende");
+    let vorher = {}, drehung = 0;
+    platz.zeichnen = () => {
+      const fest = !!sec().querySelector(".eingabe input:disabled, .eingabe select:disabled");
+      // Erdzeitalter erst nach der Abgabe (sonst verrät die Uhr die Lösungen)
+      const AEREN = [["Präkambrium", 4600, "#F74370"], ["Erdaltertum", 541, "#99C08D"], ["Erdmittelalter", 252, "#67C5CA"], ["Erdneuzeit", 66, "#F2E61D"]];
+      ring.innerHTML = fest ? AEREN.map(([n, alt, farbe], i) => {
+          const von = 1440 * (1 - alt / 4600), bis = i < AEREN.length - 1 ? 1440 * (1 - AEREN[i + 1][1] / 4600) : 1440;
+          return `<path d="${bogen(von, bis, R - 52, R - 40)}" fill="${farbe}" opacity=".85"><title>${n}</title></path>`; }).join("")
+        + `<text x="${C}" y="${C - 30}" text-anchor="middle" font-size="10" fill="#6b604c">farbiger Ring = Erdzeitalter</text>` : "";
+      const M = [];
+      const lh = wert(D.lebenH), lm = wert(D.lebenMin);
+      if (lh != null) M.push({ id: "leben", sym: "🦠", name: "erstes Leben", min: lh * 60 + (lm || 0) });
+      const k = wert(D.kambrium); if (k != null) M.push({ id: "kambrium", sym: "🐚", name: "Kambrium beginnt", min: 1440 - k });
+      const d = wert(D.dinos); if (d != null) M.push({ id: "dinos", sym: "🦖", name: "Dinosaurier sterben aus", min: 1440 - d });
+      const m = wert(D.mensch); if (m != null) M.push({ id: "mensch", sym: "🧍", name: "erste Homo sapiens", min: 1440 - m / 60 });
+      const ok = M.filter(x => x.min >= 0 && x.min <= 1440);
+      marken.innerHTML = ok.map(x => { const [px, py] = gross(x.min, R), nah = x.min > 1380, [ex, ey] = gross(x.min, R + 18);
+        return `<circle cx="${px}" cy="${py}" r="6" fill="#c0392b" stroke="#fff" stroke-width="2"/>${nah ? "" : `<text x="${ex}" y="${ey + 6}" text-anchor="middle" font-size="18">${x.sym}</text>`}`; }).join("");
+      lupeG.innerHTML = ok.filter(x => x.min >= 1380).map(x => { const xm = x.min - 1380, [px, py] = lupe(xm, LR), [ex, ey] = lupe(xm, LR - 44);
+        return `<circle cx="${px}" cy="${py}" r="5.5" fill="#c0392b" stroke="#fff" stroke-width="2"/><text x="${ex}" y="${ey + 6}" text-anchor="middle" font-size="17">${x.sym}</text>`; }).join("");
+      legende.innerHTML = ok.length ? ok.sort((a, b) => a.min - b.min).map(x => `${x.sym} ${x.name}: <b>${zeit(x.min)} Uhr</b>`).join(" · ")
+        : "Trage oben die Zeiten ein – sie erscheinen hier auf der Uhr.";
+      // Zeiger dreht zur zuletzt geänderten Markierung
+      const neu = ok.find(x => vorher[x.id] !== x.min);
+      if (neu) { let ziel = neu.min / 1440 * 360; while (ziel < drehung - 180) ziel += 360; while (ziel > drehung + 180) ziel -= 360; drehung = ziel; zeiger.style.transform = `rotate(${drehung}deg)`; }
+      vorher = Object.fromEntries(ok.map(x => [x.id, x.min]));
+    };
+    sec() ? platz.zeichnen() : setTimeout(platz.zeichnen);
+  }
+
   function frageBauen(f) {
     const d = document.createElement("section");
     d.className = "frage"; d.dataset.nr = f.nr;
@@ -152,6 +226,7 @@
     const inh = d.querySelector(".inhalt");
     if (f.typ === "luecken") {
       inh.querySelectorAll("span.feld").forEach(s => s.replaceWith(eingabe(f.felder[+s.dataset.feld], f.nr, +s.dataset.feld)));
+      inh.querySelectorAll(".erdtag-uhr").forEach(u => { erdtagUhr(u, f.nr); d.addEventListener("input", () => u.zeichnen()); });
     } else if (f.typ === "zuordnung") {
       const t = document.createElement("table");
       f.felder.forEach((fe, k) => {
@@ -201,6 +276,7 @@
   }
   function fuellen(box, antworten) {
     box.querySelectorAll(".eingabe").forEach(w => wertSetzen(w, (antworten[w.dataset.nr] || [])[+w.dataset.k]));
+    box.querySelectorAll(".erdtag-uhr").forEach(u => u.zeichnen && u.zeichnen());
   }
 
   // ---------- Formular / Ansicht ----------
@@ -250,6 +326,7 @@
     box.querySelectorAll("input, select, textarea").forEach(e => e.disabled = true);
     box.querySelectorAll(".mr-erw").forEach(e => e.disabled = false);   // Erwartung darf man auch danach ein-/ausblenden
     box.querySelectorAll(".mr-plus").forEach(e => e.style.display = "none");
+    box.querySelectorAll(".erdtag-uhr").forEach(u => u.zeichnen && u.zeichnen());   // jetzt mit Erdzeitalter-Ring
     for (const f of I.fragen) {
       const d = a.details[f.nr], sec = box.querySelector(`.frage[data-nr="${CSS.escape(f.nr)}"]`);
       if (!d || !sec) continue;

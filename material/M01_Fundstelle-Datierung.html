@@ -303,7 +303,8 @@ const SPRUECHE = [
 let spruchNr = 0, blasenTimer;
 function stimmeMaennlich() {
   if (!("speechSynthesis" in window)) return null;
-  const w = v => (/de-DE/i.test(v.lang) ? 20 : 0) + (/natural|online/i.test(v.name) ? 10 : 0) + (/conrad|killian|florian|kasper|stefan|ralf|bernd|christoph|klaus|markus/i.test(v.name) ? 8 : 0);
+  // natürliche Stimme bevorzugt (Edge: Killian), sonst eine andere männliche de-DE-Stimme
+  const w = v => (/de-DE/i.test(v.lang) ? 20 : 0) + (/natural|online/i.test(v.name) ? 10 : 0) + (/killian/i.test(v.name) ? 30 : 0) + (/conrad|florian|kasper|stefan|ralf|bernd|christoph|klaus|markus/i.test(v.name) ? 8 : 0);
   return speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang)).sort((a, b) => w(b) - w(a))[0] || null;
 }
 if ("speechSynthesis" in window) speechSynthesis.getVoices();
@@ -315,14 +316,28 @@ function skelettRedet() {
   clearTimeout(blasenTimer);
   const t0 = Date.now();
   const fertig = () => { clearTimeout(blasenTimer); sk.classList.remove("redet"); blasenTimer = setTimeout(() => b.classList.remove("sichtbar"), Math.max(1500, 4500 - (Date.now() - t0))); };
+  // zuerst die Sprachaufnahme (../audio/skelett_<n>.mp3, ElevenLabs), sonst Browser-Stimme
+  const nr = (spruchNr - 1) % SPRUECHE.length + 1;
+  if (window.__skelettTon) window.__skelettTon.pause();
+  const ton = new Audio(`../audio/skelett_${nr}.mp3`);
+  window.__skelettTon = ton;
+  let ersatz = false;
+  ton.onended = fertig;
+  ton.onerror = () => sprechen();
+  ton.play().catch(() => sprechen());
+  blasenTimer = setTimeout(fertig, 9000);
+  function sprechen() {
+  if (ersatz || window.__skelettTon !== ton) return;   // nur einmal und nur für den aktuellen Spruch
+  ersatz = true;
   if ("speechSynthesis" in window) {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text), s = stimmeMaennlich();
-    u.lang = s ? s.lang : "de-DE"; if (s) u.voice = s; u.pitch = 0.6; u.rate = 0.9;
+    u.lang = s ? s.lang : "de-DE"; if (s) u.voice = s; u.pitch = s && /natural/i.test(s.name) ? 0.95 : 0.85; u.rate = 1.08;
     u.onend = fertig; u.onerror = fertig;
     speechSynthesis.speak(u);
     blasenTimer = setTimeout(fertig, 9000);
   } else { blasenTimer = setTimeout(() => { b.classList.remove("sichtbar"); sk.classList.remove("redet"); }, 4000); }
+  }
 }
 document.getElementById("skelett").addEventListener("click", skelettRedet);
 

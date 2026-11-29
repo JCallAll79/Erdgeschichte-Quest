@@ -16,7 +16,7 @@ window.QUESTGEBER = (() => {
     // stimme: weiblich/maennlich, Tonhöhe (pitch 0–2), Tempo (rate 0.1–2)
     Chrona: {
       titel: "Archivarin der Zeitmesser-Gilde",
-      stimme: { art: "weiblich", pitch: 1.1, rate: 0.95 },
+      stimme: { art: "weiblich", namen: ["Seraphina", "Amala", "Katja"], pitch: 1.05, rate: 1.08 },
       svg: `<svg viewBox="0 0 200 340" aria-hidden="true">
         <g class="qg-koerper">
           <path d="M44 150 Q100 118 156 150 L176 340 L24 340 Z" fill="#163f47"/>
@@ -68,7 +68,7 @@ window.QUESTGEBER = (() => {
     // Trilo, der uralte Trilobit: brummig, tiefe langsame Stimme, wackelnde Fühler
     Trilo: {
       titel: "der uralte Trilobit",
-      stimme: { art: "maennlich", pitch: 0.55, rate: 0.85 },
+      stimme: { art: "maennlich", namen: ["Conrad", "Killian", "Florian"], pitch: 0.92, rate: 1.0 },
       svg: `<svg viewBox="0 0 200 340" aria-hidden="true">
         <g class="qg-koerper">
           <path class="qg-fuehler" d="M84 62 Q70 30 40 8" stroke="#5a4836" stroke-width="5" fill="none" stroke-linecap="round"/>
@@ -100,7 +100,7 @@ window.QUESTGEBER = (() => {
     // Ammonia, Hüterin der Tethys: elegante Ammonitin mit Spiralschale und schwingenden Fangarmen
     Ammonia: {
       titel: "Hüterin der Tethys",
-      stimme: { art: "weiblich", pitch: 1.2, rate: 0.92 },
+      stimme: { art: "weiblich", namen: ["Amala", "Seraphina", "Katja"], pitch: 1.0, rate: 1.06 },
       svg: `<svg viewBox="0 0 200 340" aria-hidden="true">
         <g class="qg-koerper">
           <g class="qg-arme" stroke="#d98a6a" stroke-width="7" fill="none" stroke-linecap="round">
@@ -130,7 +130,7 @@ window.QUESTGEBER = (() => {
     // Mira, die Mammut-Älteste: warm, tiefere Stimme, schwingender Rüssel, Strickschal
     Mira: {
       titel: "die Mammut-Älteste",
-      stimme: { art: "weiblich", pitch: 0.75, rate: 0.88 },
+      stimme: { art: "weiblich", namen: ["Katja", "Amala", "Seraphina"], pitch: 0.95, rate: 1.02 },
       svg: `<svg viewBox="0 0 200 340" aria-hidden="true">
         <g class="qg-koerper">
           <path d="M10 340 Q14 236 100 226 Q186 236 190 340 Z" fill="#6e4226"/>
@@ -163,7 +163,7 @@ window.QUESTGEBER = (() => {
     // Der Spiegel der Zeit: goldener Spiegel, im Glas die jüngsten Gesteinsschichten, schimmerndes Licht
     "Spiegel der Zeit": {
       titel: "Hüter des letzten Splitters",
-      stimme: { art: "maennlich", pitch: 0.85, rate: 0.82 },
+      stimme: { art: "maennlich", namen: ["Florian", "Killian", "Conrad"], pitch: 0.97, rate: 1.0 },
       svg: `<svg viewBox="0 0 200 340" aria-hidden="true">
         <defs>
           <linearGradient id="qgsp-glas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9f3f7"/><stop offset="1" stop-color="#b9d4de"/></linearGradient>
@@ -191,21 +191,36 @@ window.QUESTGEBER = (() => {
     },
   };
 
-  // Hochdeutsch: nur Stimmen aus Deutschland (de-DE), bevorzugt natürliche Stimmen
-  // passend zur Figur (weiblich/männlich). Jede Figur kann so eigen klingen.
+  // Hochdeutsch: nur Stimmen aus Deutschland (de-DE). Jede Figur hat eine eigene
+  // Wunschstimme (natürliche Edge-Stimmen: Seraphina, Amala, Katja, Conrad, Killian, Florian);
+  // fehlt sie, nimmt sie die nächstbeste natürliche Stimme passend zu weiblich/männlich.
+  // Tempo und Tonhöhe bleiben nahe bei 1 – stark verstellte Stimmen klingen blechern.
   const NAMEN = {
     weiblich: /seraphina|katja|amala|hedda|vicki|marlene|louisa|elke|tanja|anna|petra/i,
     maennlich: /conrad|killian|florian|kasper|stefan|ralf|bernd|christoph|klaus|markus/i,
   };
-  function stimmeFuer(art) {
+  function stimmeFuer(cfg) {
     if (!("speechSynthesis" in window)) return null;
-    const bewerten = v => (/de-DE/i.test(v.lang) ? 20 : 0) + (/natural|online/i.test(v.name) ? 10 : 0) + (NAMEN[art] && NAMEN[art].test(v.name) ? 8 : 0);
+    const wunsch = cfg.namen || [];
+    const bewerten = v => {
+      const i = wunsch.findIndex(n => v.name.toLowerCase().includes(n.toLowerCase()));
+      return (/de-DE/i.test(v.lang) ? 20 : 0) + (/natural|online/i.test(v.name) ? 10 : 0)
+        + (i >= 0 ? 30 - i * 5 : 0) + (NAMEN[cfg.art] && NAMEN[cfg.art].test(v.name) ? 8 : 0);
+    };
     return speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang)).sort((a, b) => bewerten(b) - bewerten(a))[0] || null;
   }
   if ("speechSynthesis" in window) speechSynthesis.getVoices();   // Stimmenliste vorladen
 
-  function einbauen(box) {
+  // Sprachaufnahme (ElevenLabs, siehe werkzeug/stimmen_erzeugen.py) – nur eine spielt gleichzeitig
+  let aktuell = null;
+  function stoppAlles() {
     if ("speechSynthesis" in window) speechSynthesis.cancel();
+    if (aktuell) { aktuell.pause(); aktuell = null; }
+  }
+
+  // opts.audio = Pfad zur MP3 (z. B. "audio/S04.mp3"); fehlt sie oder klappt sie nicht, spricht die Browser-Stimme
+  function einbauen(box, opts = {}) {
+    stoppAlles();
     const p = [...box.querySelectorAll("p")].find(x => /italic/.test(x.getAttribute("style") || "") && /«[\s\S]*»/.test(x.textContent));
     if (!p) return;
     // Sprecher:in = der Name, der im Absatz zuerst vorkommt (vor dem «…»)
@@ -226,20 +241,31 @@ window.QUESTGEBER = (() => {
     p.remove();
     box.prepend(sec);
     const los = sec.querySelector(".qg-los"), stopp = sec.querySelector(".qg-stopp");
-    if (!("speechSynthesis" in window)) { los.hidden = true; return; }
     const ende = () => { sec.classList.remove("spricht"); los.hidden = false; stopp.hidden = true; };
-    los.onclick = () => {
-      speechSynthesis.cancel();
+    const start = () => { sec.classList.add("spricht"); los.hidden = true; stopp.hidden = false; };
+    const browserStimme = () => {
+      if (!("speechSynthesis" in window)) { ende(); return; }
       const u = new SpeechSynthesisUtterance(text.replace(/(\w+):in\b/g, "$1in").replace(/(\w+):innen\b/g, "$1innen"));
-      const cfg = fig.stimme || {}, stimme = stimmeFuer(cfg.art || "weiblich");
+      const cfg = Object.assign({ art: "weiblich" }, fig.stimme), stimme = stimmeFuer(cfg);
       u.lang = stimme ? stimme.lang : "de-DE"; if (stimme) u.voice = stimme;
       u.rate = cfg.rate || 1; u.pitch = cfg.pitch || 1;
-      u.onstart = () => { sec.classList.add("spricht"); los.hidden = true; stopp.hidden = false; };
-      u.onend = ende; u.onerror = ende;
+      u.onstart = start; u.onend = ende; u.onerror = ende;
       speechSynthesis.speak(u);
     };
-    stopp.onclick = () => { speechSynthesis.cancel(); ende(); };
+    if (!opts.audio && !("speechSynthesis" in window)) { los.hidden = true; return; }
+    los.onclick = () => {
+      stoppAlles();
+      if (!opts.audio) { browserStimme(); return; }
+      const a = new Audio(opts.audio);
+      aktuell = a;
+      a.onplaying = start;
+      a.onended = () => { if (aktuell === a) aktuell = null; ende(); };
+      a.onpause = () => { if (!a.ended) ende(); };
+      a.onerror = () => { if (aktuell === a) aktuell = null; browserStimme(); };   // Aufnahme fehlt -> Browser-Stimme
+      a.play().catch(() => { if (aktuell === a) { aktuell = null; browserStimme(); } });
+    };
+    stopp.onclick = () => { stoppAlles(); ende(); };
   }
-  window.addEventListener("pagehide", () => { if ("speechSynthesis" in window) speechSynthesis.cancel(); });
-  return { einbauen };
+  window.addEventListener("pagehide", stoppAlles);
+  return { einbauen, stimmeFuer, FIGUREN };
 })();
