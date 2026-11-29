@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stenos Schichtenwand</title>
+<style>
+  :root { --bg:#f4efe4; --ink:#2b2418; --card:#fffaf0; --acc:#8c3b2a; --muted:#6b604c; --line:#d8cdb4; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:1000px; margin:auto; padding:10px; }
+  .karte { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  h2 { margin:0 0 6px; font-size:1.05rem; color:var(--acc); }
+  .buehne { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:12px; align-items:start; }
+  @media (max-width:760px) { .buehne { grid-template-columns:1fr; } }
+  svg { width:100%; height:auto; display:block; border-radius:8px; }
+  .erkl { background:#fff; border:1px solid var(--line); border-left:5px solid var(--acc); border-radius:6px; padding:10px 12px; min-height:150px; line-height:1.45; }
+  .erkl h3 { margin:0 0 4px; font-size:1.05rem; color:var(--acc); }
+  .regel { margin-top:8px; background:#fff4d6; border-left:4px solid #f2b632; border-radius:4px; padding:6px 10px; font-size:.92rem; }
+  .steuer { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:10px 0 6px; }
+  .steuer button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:6px 12px; cursor:pointer; }
+  .steuer button.haupt { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .steuer button:disabled { opacity:.45; cursor:default; }
+  .zeitleiste { display:flex; gap:3px; flex-wrap:wrap; }
+  .zeitleiste button { font:inherit; font-size:.78rem; border:1px solid var(--line); background:#fff; border-radius:999px; padding:3px 8px; cursor:pointer; }
+  .zeitleiste button.fertig { background:#efe6d2; }
+  .zeitleiste button.an { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .alter { margin-top:10px; font-size:.9rem; }
+  .alter table { border-collapse:collapse; width:100%; }
+  .alter td, .alter th { border-bottom:1px solid var(--line); padding:3px 6px; text-align:left; }
+  .klein { font-size:.85rem; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<section class="karte">
+  <h2>🧱 Stenos Schichtenwand – so entsteht eine Schichtabfolge</h2>
+  <div class="steuer">
+    <button id="zurueck" aria-label="Schritt zurück">◀</button>
+    <button id="weiter" class="haupt">▶ Nächster Schritt</button>
+    <button id="abspielen">⏵ Alles abspielen</button>
+    <button id="neu">↺ Von vorn</button>
+  </div>
+  <div class="zeitleiste" id="zeitleiste" aria-label="Zeitleiste der Ereignisse"></div>
+  <div class="buehne" style="margin-top:10px">
+    <svg id="wand" viewBox="0 0 600 440" role="img" aria-label="Querschnitt einer Schichtenwand"></svg>
+    <div>
+      <div class="erkl" id="erkl" aria-live="polite"></div>
+      <div class="alter"><b>📅 Datierte Gesteine</b> <span class="klein">(erscheinen, sobald sie entstanden sind)</span>
+        <table id="datiert"></table></div>
+    </div>
+  </div>
+</section>
+</main>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const el = (t, a = {}, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const tween = (ms, f) => new Promise(ok => { if (ruhig || ms === 0) { f(1); return ok(); } const t0 = performance.now(); (function s(n) { const k = Math.min(1, (n - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; f(e); k < 1 ? requestAnimationFrame(s) : ok(); })(t0); });
+
+const X0 = 60, X1 = 540, UNTEN = 420;
+// Ereignisse in zeitlicher Reihenfolge
+const SCHRITTE = [
+  { kurz: "1 Ablagerung", titel: "Schicht 1 wird abgelagert", text: "Flüsse bringen Sand und Kies ins Meer. Sie sinken zu Boden und bilden Schicht 1 (Sandstein und Konglomerat).", regel: "📏 <b>Lagerungsabfolge:</b> Was unten liegt, ist älter als das, was darüber liegt." , umwelt: "meer" },
+  { kurz: "2 Intrusion", titel: "Granit dringt ein (162 Mio. J.)", text: "Glühendes Magma drückt sich von unten in Schicht 1 und erstarrt dort langsam zu Granit. Seine Minerale lassen sich datieren: <b>162 Mio. Jahre</b>.", regel: "⚡ <b>Durchschlagen:</b> Was eine Schicht durchschlägt, ist jünger als diese Schicht.", umwelt: "land" },
+  { kurz: "3 Erosion", titel: "Erosion trägt ab", text: "Das Gebiet hebt sich, Wind und Wasser tragen die Oberfläche ab – auch die Oberseite des Granits. In der Wand fehlt nun ein Stück Zeit (eine Lücke, Diskordanz).", regel: "✂️ <b>Erosion:</b> Was abgetragen wurde, war schon da, bevor die nächste Schicht kam.", umwelt: "land" },
+  { kurz: "4 Ablagerung", titel: "Schicht 2: Kalk mit Ammonit A", text: "Das Meer kehrt zurück. Kalkschlamm und Schalen lagern sich ab – mit <b>Ammonit A</b>. Schicht 2 liegt auf dem abgetragenen Granit, ist also <b>jünger als 162</b> Mio. Jahre.", regel: "📏 Lagerungsabfolge + Durchschlagen: Schicht 2 ist jünger als der Granit darunter.", umwelt: "meer" },
+  { kurz: "5 Asche", titel: "Vulkanasche fällt (160 Mio. J.)", text: "Ein Vulkan in der Ferne bricht aus. Eine dünne Ascheschicht legt sich über Schicht 2. Die Asche ist datiert: <b>160 Mio. Jahre</b>. Schicht 2 liegt darunter, ist also <b>älter als 160</b>.", regel: "📏 Was oben drauf liegt, ist jünger: Die Asche gibt Schicht 2 ein Mindestalter.", umwelt: "meer" },
+  { kurz: "6 Ablagerung", titel: "Schicht 3: Mergel mit Belemnit", text: "Toniger Kalkschlamm (Mergel) lagert sich ab, darin liegen <b>Belemniten</b>. Schicht 3 liegt auf der Asche: <b>jünger als 160</b> Mio. Jahre.", regel: "📏 Lagerungsabfolge.", umwelt: "meer" },
+  { kurz: "7 Basaltgang", titel: "Ein Basaltgang durchschlägt alles (158 Mio. J.)", text: "Basaltisches Magma presst sich durch einen Riss senkrecht durch Schicht 1 bis 3 und erstarrt. Datiert: <b>158 Mio. Jahre</b>. Weil er Schicht 3 durchschlägt, ist Schicht 3 <b>älter als 158</b>.", regel: "⚡ <b>Durchschlagen:</b> Der Gang ist jünger als alle Schichten, die er durchquert.", umwelt: "land" },
+  { kurz: "8 Erosion", titel: "Wieder Erosion", text: "Erneut wird abgetragen – auch das obere Ende des Basaltgangs. Er reicht deshalb nicht in die nächste Schicht hinein.", regel: "✂️ Der Gang endet an der Erosionsfläche: Er ist älter als alles, was darüber folgt.", umwelt: "land" },
+  { kurz: "9 Ablagerung", titel: "Schicht 4: Kalk mit Muschel A", text: "Neue Kalkschicht mit <b>Muschel A</b>. Sie liegt auf dem abgetragenen Basaltgang: <b>jünger als 158</b> Mio. Jahre.", regel: "📏 + ⚡ Schicht 4 ist jünger als der Gang darunter.", umwelt: "meer" },
+  { kurz: "10 Lava", titel: "Basalt-Erguss (156 Mio. J.)", text: "Lava fliesst über den Meeresboden und erstarrt zu einer Basaltdecke. Datiert: <b>156 Mio. Jahre</b>. Schicht 4 liegt darunter: <b>älter als 156</b>.", regel: "📏 Die Lavadecke gibt Schicht 4 ein Mindestalter.", umwelt: "meer" },
+  { kurz: "11 Ablagerung", titel: "Schicht 5: Tonstein mit Schnecke", text: "Feiner Ton mit einer <b>Schnecke</b> lagert sich ab. Die Wand ist fertig!", regel: "🕵️ <b>Jetzt du:</b> Lies ab, zwischen welchen Altern die Schichten 2, 3 und 4 entstanden sind.", umwelt: "meer" },
+];
+// Bauteile: ab Schritt s sichtbar; y oben / unten; Erosion schneidet Oberseiten ab
+const EROSION = { 2: 300, 7: 196 };   // Schritt -> neue Oberfläche (y)
+const BAU = [
+  { s: 0, art: "schicht", oben: 286, unten: UNTEN, muster: "konglo", farbe: "#d9d4c7", nr: 1 },
+  { s: 1, art: "granit", oben: 290 },
+  { s: 3, art: "schicht", oben: 246, unten: 300, muster: "kalk", farbe: "#dfe9c8", nr: 2, fossil: "ammonit" },
+  { s: 4, art: "schicht", oben: 238, unten: 246, muster: "asche", farbe: "#4a4a50" },
+  { s: 5, art: "schicht", oben: 186, unten: 238, muster: "mergel", farbe: "#f3d3c6", nr: 3, fossil: "belemnit" },
+  { s: 6, art: "gang", oben: 186 },
+  { s: 8, art: "schicht", oben: 150, unten: 196, muster: "kalk", farbe: "#f6e6c4", nr: 4, fossil: "muschel" },
+  { s: 9, art: "schicht", oben: 140, unten: 150, muster: "lava", farbe: "#1f1f22" },
+  { s: 10, art: "schicht", oben: 96, unten: 140, muster: "ton", farbe: "#d8ccc0", nr: 5, fossil: "schnecke" },
+];
+const DATIERT = [[1, "Granitintrusion", 162, "#e05a47"], [4, "Vulkanische Aschelage", 160, "#4a4a50"], [6, "Basaltgang", 158, "#3e6b4f"], [9, "Basalt-Erguss (Lava)", 156, "#1f1f22"]];
+
+const svg = document.getElementById("wand");
+svg.innerHTML = `<defs>
+  <pattern id="konglo" width="26" height="20" patternUnits="userSpaceOnUse"><rect width="26" height="20" fill="#d9d4c7"/><circle cx="6" cy="6" r="4" fill="#f4f1ea" stroke="#8a8478"/><circle cx="18" cy="14" r="3" fill="#f4f1ea" stroke="#8a8478"/><circle cx="20" cy="4" r="1.5" fill="#8a8478"/><circle cx="8" cy="16" r="1.2" fill="#8a8478"/></pattern>
+  <pattern id="kalk" width="40" height="16" patternUnits="userSpaceOnUse"><path d="M0 0 H40 M0 8 H40 M10 0 V8 M30 8 V16" stroke="#8a8a6a" stroke-width="1" fill="none"/></pattern>
+  <pattern id="mergel" width="40" height="16" patternUnits="userSpaceOnUse"><path d="M0 0 H40 M0 8 H40 M10 0 V8 M30 8 V16" stroke="#a08070" stroke-width="1" fill="none"/><path d="M14 12 h8 M34 4 h4" stroke="#a08070"/></pattern>
+  <pattern id="ton" width="20" height="8" patternUnits="userSpaceOnUse"><path d="M2 4 h10" stroke="#8a7a6a" stroke-width="1.2"/></pattern>
+  <pattern id="granitM" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#e05a47"/><path d="M5 5 h4 M7 3 v4 M13 12 h4 M15 10 v4" stroke="#7a1f14" stroke-width="1.3"/></pattern>
+  <clipPath id="wandclip"><rect x="${X0}" y="0" width="${X1 - X0}" height="${UNTEN}"/></clipPath>
+  <linearGradient id="meer" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc3df"/><stop offset="1" stop-color="#2f7fa7"/></linearGradient>
+  <linearGradient id="luft" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe3f7"/><stop offset="1" stop-color="#eef7fc"/></linearGradient>
+</defs>
+<rect id="himmel" x="0" y="0" width="600" height="440" fill="url(#luft)"/>
+<rect id="wasser" x="${X0}" y="40" width="${X1 - X0}" height="380" fill="url(#meer)" opacity="0"/>
+<g id="bau" clip-path="url(#wandclip)"></g>
+<g id="effekt"></g>
+<rect x="${X0}" y="0" width="${X1 - X0}" height="${UNTEN}" fill="none" stroke="#2b2418" stroke-width="2"/>
+<g id="nummern"></g>
+<g id="etiketten"></g>
+<text x="${X0}" y="436" font-size="11" fill="#6b604c">unten = alt</text>`;
+const bauG = svg.querySelector("#bau"), effekt = svg.querySelector("#effekt"), nummern = svg.querySelector("#nummern"), etiketten = svg.querySelector("#etiketten"), wasser = svg.querySelector("#wasser");
+
+// Oberfläche eines Bauteils nach Schritt k (Erosion schneidet ab)
+const obenNach = (b, k) => { let o = b.oben; for (const [s, y] of Object.entries(EROSION)) if (+s <= k && +s > b.s && y > o) o = y; return o; };
+const FOSSIL = {
+  ammonit: '<circle r="12" fill="#6aa86a" stroke="#2e5d2e" stroke-width="1.5"/><path d="M0 0 m0 -3 a3 3 0 1 1 -3 3 a6 6 0 1 1 6 -6 a9 9 0 1 1 -9 9" fill="none" stroke="#2e5d2e" stroke-width="1.5"/>',
+  belemnit: '<path d="M-22 -3 L14 -4 L24 0 L14 4 L-22 3 Z" fill="#b04a86" stroke="#6a2050" stroke-width="1.2"/>',
+  muschel: '<path d="M-14 6 Q0 -18 14 6 Q0 12 -14 6 Z" fill="#c9a43a" stroke="#7a5a12" stroke-width="1.5"/><path d="M0 -8 L0 8 M-6 -4 L-4 8 M6 -4 L4 8" stroke="#7a5a12"/>',
+  schnecke: '<path d="M-14 4 Q-4 -12 10 -2 L16 6 Z" fill="#9a6a4a" stroke="#5a3a20" stroke-width="1.2"/><path d="M-6 -4 L-2 4 M2 -6 L4 3" stroke="#5a3a20"/>',
+};
+
+function zeichneBau(k) {
+  bauG.innerHTML = ""; nummern.innerHTML = ""; etiketten.innerHTML = "";
+  BAU.filter(b => b.s <= k).forEach(b => {
+    const o = obenNach(b, k);
+    if (b.art === "schicht") {
+      const g = el("g", { "data-s": b.s }, bauG);
+      el("rect", { x: X0, y: o, width: X1 - X0, height: b.unten - o, fill: b.farbe }, g);
+      if (b.muster !== "asche" && b.muster !== "lava") el("rect", { x: X0, y: o, width: X1 - X0, height: b.unten - o, fill: `url(#${b.muster})`, opacity: .9 }, g);
+      el("line", { x1: X0, y1: b.unten, x2: X1, y2: b.unten, stroke: "#2b2418", "stroke-width": 1 }, g);
+      if (b.fossil) el("g", { transform: `translate(${X0 + 90 + b.nr * 55} ${(o + b.unten) / 2})` }, g).innerHTML = FOSSIL[b.fossil];
+      if (b.nr) el("text", { x: X0 - 12, y: (o + b.unten) / 2 + 6, "text-anchor": "middle", "font-size": 18, "font-weight": 700, fill: "#2b2418" }, nummern).textContent = b.nr;
+    } else if (b.art === "granit" || b.art === "gang") {
+      // Ursprüngliche Form; nach einer Erosion wird sie an der Erosionsfläche gerade abgeschnitten
+      const d = b.art === "granit"
+        ? `M${X0 + 180} ${UNTEN} C${X0 + 170} 360 ${X0 + 200} ${b.oben + 10} ${X0 + 250} ${b.oben} C${X0 + 300} ${b.oben - 4} ${X0 + 330} 340 ${X0 + 350} ${UNTEN} Z`
+        : `M${X0 + 380} ${UNTEN} L${X0 + 368} 330 L${X0 + 386} 262 L${X0 + 374} ${b.oben} L${X0 + 392} ${b.oben} L${X0 + 404} 262 L${X0 + 388} 330 L${X0 + 402} ${UNTEN} Z`;
+      let cp = svg.querySelector(`#schnitt${b.s}`);
+      if (!cp) { cp = el("clipPath", { id: `schnitt${b.s}` }, svg.querySelector("defs")); el("rect", { x: 0, width: 600 }, cp); }
+      const r = cp.querySelector("rect"); r.setAttribute("y", o); r.setAttribute("height", UNTEN - o);
+      const h = el("g", { "clip-path": `url(#schnitt${b.s})` }, bauG);
+      el("path", { "data-s": b.s, d, fill: b.art === "granit" ? "url(#granitM)" : "#3e6b4f", stroke: b.art === "granit" ? "#7a1f14" : "#1f3b2a", "stroke-width": 1.5 }, h);
+    }
+  });
+  // Etiketten der datierten Gesteine
+  DATIERT.filter(([s]) => s <= k).forEach(([s, n, a, f]) => {
+    const y = s === 1 ? 360 : s === 4 ? 242 : s === 6 ? 300 : 145, x = s === 6 ? X0 + 412 : X0 + 300;
+    const g = el("g", {}, etiketten);
+    el("rect", { x: X1 + 6, y: y - 11, width: 54, height: 22, rx: 5, fill: f }, g);
+    el("text", { x: X1 + 33, y: y + 5, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#fff" }, g).textContent = a;
+    el("line", { x1: x, y1: y, x2: X1 + 6, y2: y, stroke: f, "stroke-width": 1.5, "stroke-dasharray": "4 3" }, g);
+  });
+}
+
+async function animiere(k) {
+  const sch = SCHRITTE[k];
+  // Umgebung: Meer bei Ablagerung, Land bei Erosion/Intrusion
+  const ziel = sch.umwelt === "meer" ? .75 : 0, start = +wasser.getAttribute("opacity");
+  const ob = Math.min(...BAU.filter(b => b.s <= k).map(b => obenNach(b, k)));
+  wasser.setAttribute("y", 20); wasser.setAttribute("height", Math.max(0, ob - 20));
+  tween(600, e => wasser.setAttribute("opacity", start + (ziel - start) * e));
+  effekt.innerHTML = "";
+  const neu = BAU.find(b => b.s === k);
+  if (EROSION[k] != null) {
+    // Erosion: abgetragene Scheibe blinkt und zerbröselt, Wind-/Wasserlinien
+    const alt = Math.min(...BAU.filter(b => b.s < k).map(b => obenNach(b, k - 1))), neuY = EROSION[k];
+    zeichneBau(k - 1);
+    const scheibe = el("rect", { x: X0, y: alt, width: X1 - X0, height: neuY - alt, fill: "#fff", opacity: 0 }, effekt);
+    for (let i = 0; i < 18; i++) { const c = el("circle", { cx: X0 + 20 + i * 26, cy: alt + 6, r: 3, fill: "#8a7a6a" }, effekt); tween(1400, e => { c.setAttribute("cx", X0 + 20 + i * 26 + 120 * e); c.setAttribute("cy", alt + 6 - 40 * e); c.setAttribute("opacity", 1 - e); }); }
+    const wind = el("path", { d: `M${X0} ${alt - 18} q40 -10 80 0 t80 0 t80 0 t80 0 t80 0 t80 0`, stroke: "#5a8fb0", "stroke-width": 3, fill: "none", opacity: .8 }, effekt);
+    await tween(1600, e => { scheibe.setAttribute("opacity", .9 * e); wind.setAttribute("transform", `translate(${40 * e} 0)`); });
+    zeichneBau(k); effekt.innerHTML = "";
+    return;
+  }
+  zeichneBau(k);
+  const teil = bauG.querySelector(`[data-s="${k}"]`);
+  if (!teil || !neu) return;
+  if (neu.art === "schicht") {
+    // Teilchen rieseln herab, Schicht wächst von unten
+    const cp = el("clipPath", { id: "wachs" + k }, svg.querySelector("defs"));
+    const r = el("rect", { x: X0, y: neu.unten, width: X1 - X0, height: 0 }, cp);
+    teil.setAttribute("clip-path", `url(#wachs${k})`);
+    const teilchen = [];
+    if (neu.muster !== "lava") for (let i = 0; i < 24; i++) teilchen.push(el("circle", { cx: X0 + 10 + Math.random() * (X1 - X0 - 20), cy: 30, r: neu.muster === "asche" ? 2 : 2.5, fill: neu.muster === "asche" ? "#555" : "#fff8e0", opacity: .9 }, effekt));
+    if (neu.muster === "lava") { r.setAttribute("y", neu.oben); r.setAttribute("height", neu.unten - neu.oben); r.setAttribute("width", 0); }
+    await tween(1700, e => {
+      if (neu.muster === "lava") r.setAttribute("width", (X1 - X0) * e);
+      else { r.setAttribute("y", neu.unten - (neu.unten - neu.oben) * e); r.setAttribute("height", (neu.unten - neu.oben) * e); }
+      teilchen.forEach((c, i) => c.setAttribute("cy", 30 + ((e * 1.6 + i / 24) % 1) * (neu.unten - 40)));
+    });
+    teil.removeAttribute("clip-path"); effekt.innerHTML = "";
+  } else if (neu.art === "granit" || neu.art === "gang") {
+    // Magma steigt von unten auf
+    const cp = el("clipPath", { id: "steig" + k }, svg.querySelector("defs"));
+    const r = el("rect", { x: X0, y: UNTEN, width: X1 - X0, height: 0 }, cp);
+    teil.setAttribute("clip-path", `url(#steig${k})`);
+    const glut = teil.cloneNode(); glut.setAttribute("fill", "#ff9a3d"); glut.setAttribute("opacity", .8); teil.after(glut);
+    await tween(1800, e => { r.setAttribute("y", UNTEN - (UNTEN - neu.oben + 10) * e); r.setAttribute("height", (UNTEN - neu.oben + 10) * e); });
+    await tween(900, e => glut.setAttribute("opacity", .8 * (1 - e)));
+    glut.remove(); teil.removeAttribute("clip-path");
+  }
+}
+
+// Steuerung
+let schritt = -1, spielt = false;
+const erkl = document.getElementById("erkl"), leiste = document.getElementById("zeitleiste"), datiert = document.getElementById("datiert");
+SCHRITTE.forEach((s, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = s.kurz; b.onclick = () => gehe(i, false); leiste.append(b); });
+function anzeigen() {
+  leiste.querySelectorAll("button").forEach((b, i) => { b.classList.toggle("an", i === schritt); b.classList.toggle("fertig", i < schritt); });
+  if (schritt < 0) erkl.innerHTML = `<h3>Bereit?</h3>Klicke auf <b>▶ Nächster Schritt</b> und schau zu, wie die Wand Schicht für Schicht entsteht. Achte auf die <b>datierten Gesteine</b> – sie verraten das Alter der Schichten.<div class="regel">🔍 Nicolaus Steno (1669): Schichten werden waagrecht und von unten nach oben abgelagert.</div>`;
+  else { const s = SCHRITTE[schritt]; erkl.innerHTML = `<h3>${s.titel}</h3>${s.text}<div class="regel">${s.regel}</div>`; }
+  datiert.innerHTML = DATIERT.filter(([s]) => s <= schritt).map(([, n, a, f]) => `<tr><td><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${f};vertical-align:-1px"></span> ${n}</td><td><b>${a} Mio. J.</b></td></tr>`).join("") || '<tr><td class="klein">– noch keine –</td></tr>';
+  document.getElementById("zurueck").disabled = schritt < 0;
+  document.getElementById("weiter").disabled = schritt >= SCHRITTE.length - 1;
+}
+async function gehe(i, mitAnimation = true) {
+  schritt = i; anzeigen();
+  if (i < 0) { zeichneBau(-1); wasser.setAttribute("opacity", 0); return; }
+  if (mitAnimation) await animiere(i); else { zeichneBau(i); wasser.setAttribute("opacity", SCHRITTE[i].umwelt === "meer" ? .75 : 0); const ob = Math.min(...BAU.filter(b => b.s <= i).map(b => obenNach(b, i))); wasser.setAttribute("y", 20); wasser.setAttribute("height", Math.max(0, ob - 20)); }
+}
+document.getElementById("weiter").onclick = () => { if (schritt < SCHRITTE.length - 1) gehe(schritt + 1); };
+document.getElementById("zurueck").onclick = () => gehe(schritt - 1, false);
+document.getElementById("neu").onclick = () => { spielt = false; gehe(-1, false); };
+document.getElementById("abspielen").onclick = async () => {
+  if (spielt) return; spielt = true;
+  if (schritt >= SCHRITTE.length - 1) await gehe(-1, false);
+  while (spielt && schritt < SCHRITTE.length - 1) { await gehe(schritt + 1); await new Promise(r => setTimeout(r, ruhig ? 0 : 1600)); }
+  spielt = false;
+};
+gehe(-1, false);
+
+// Höhe an die Quest-Seite melden (eingebettet)
+if (parent !== window) { const m = document.querySelector("main"), melden = () => parent.postMessage({ iframeHoehe: Math.ceil(m.getBoundingClientRect().height) + 8 }, "*"); addEventListener("load", melden); new ResizeObserver(melden).observe(m); }
+</script>
+</body>
+</html>

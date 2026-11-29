@@ -43,7 +43,28 @@
     async bonusLoeschen(id) { return pruefe(await sb.rpc("bonus_loeschen", { p_bonus: id })); },
     // Bilder aus dem geschützten Speicher «bilder» (nur angemeldet), Link gilt 1 Stunde
     async bildUrl(pfad) { return (await pruefe(await sb.storage.from("bilder").createSignedUrl(pfad, 3600))).signedUrl; },
+    // Lernprodukte: Datei in den eigenen Ordner von «abgaben» laden (nur ich und die Lehrperson sehen sie)
+    async hochladen(quest, datei) {
+      const { data } = await sb.auth.getSession();
+      const sicher = datei.name.normalize("NFD").replace(/[^\w.\-]+/g, "_").slice(-80);
+      const pfad = `${data.session.user.id}/${quest}/${Date.now()}_${sicher}`;
+      await pruefe(await sb.storage.from("abgaben").upload(pfad, datei, { contentType: datei.type || undefined, upsert: false }));
+      return pfad;
+    },
+    async dateiUrl(pfad) { return (await pruefe(await sb.storage.from("abgaben").createSignedUrl(pfad, 3600))).signedUrl; },
+    async bewertenRaster(id, punkte, kommentar, raster) {
+      return pruefe(await sb.rpc("bewerten_raster", { p_abgabe: id, p_punkte: punkte, p_kommentar: kommentar || null, p_raster: raster || null }));
+    },
   };
+
+  // Vorschau einer hochgeladenen Datei (Bild, Audio, Video, sonst Link)
+  async function dateiVorschau(pfad) {
+    const url = await DB.dateiUrl(pfad), name = pfad.split("/").pop().replace(/^\d+_/, ""), e = esc(name);
+    if (/\.(png|jpe?g|gif|webp|heic)$/i.test(name)) return `<a href="${url}" target="_blank" rel="noopener"><img class="datei-bild" src="${url}" alt="${e}"></a>`;
+    if (/\.(mp3|m4a|wav|ogg|aac)$/i.test(name)) return `<div class="datei-audio">🎧 ${e}<br><audio controls preload="none" src="${url}"></audio></div>`;
+    if (/\.(mp4|mov|webm|m4v)$/i.test(name)) return `<div>🎬 ${e}<br><video class="datei-video" controls preload="none" src="${url}"></video></div>`;
+    return `<a href="${url}" target="_blank" rel="noopener">📄 ${e}</a>`;
+  }
 
   // Alle <img data-bild="Ordner/datei.png"> in einem Bereich laden
   function bilderLaden(bereich) {
@@ -108,5 +129,5 @@
     return s + "</svg>";
   }
 
-  window.APP = { DB, verbunden, esc, zahl, datum, brauche, meldung, punkteVon, besteJeQuest, speicherLesen, speicherSchreiben, messreiheSVG, bilderLaden };
+  window.APP = { DB, verbunden, esc, zahl, datum, brauche, meldung, punkteVon, besteJeQuest, speicherLesen, speicherSchreiben, messreiheSVG, bilderLaden, dateiVorschau };
 })();

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leitfossil-Tabelle</title>
+<style>
+  :root { --bg:#f4efe4; --ink:#2b2418; --card:#fffaf0; --acc:#8c3b2a; --muted:#6b604c; --line:#d8cdb4; --ok:#2e7d32; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:1000px; margin:auto; padding:10px; display:flex; flex-direction:column; gap:10px; }
+  .karte { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  h2 { margin:0 0 6px; font-size:1.05rem; color:var(--acc); }
+  .hinweis { color:var(--muted); font-size:.88rem; margin:2px 0 6px; }
+  svg { width:100%; height:auto; display:block; }
+  .spalte { cursor:pointer; }
+  .spalte:hover .kopf-bg, .spalte.an .kopf-bg { fill:#fff4d6; }
+  .spalte:focus { outline:none; }
+  .spalte:focus .kopf-bg { stroke:#f2b632; stroke-width:3; }
+  .periode { cursor:pointer; }
+  .info { min-height:64px; background:#fff; border:1px solid var(--line); border-left:5px solid var(--acc); border-radius:6px; padding:8px 12px; font-size:.95rem; line-height:1.45; }
+  .funde { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+  .funde label { background:#fff; border:2px solid var(--line); border-radius:999px; padding:4px 12px 4px 8px; cursor:pointer; font-size:.95rem; user-select:none; }
+  .funde input { margin-right:6px; }
+  .funde label.an { border-color:var(--ok); background:#e8f5e9; }
+  .ergebnis { font-size:1.05rem; padding:8px 12px; border-radius:8px; background:#fff; border:1px solid var(--line); min-height:48px; }
+  .ergebnis.ok { border-color:var(--ok); background:#eef8ef; }
+  .ergebnis.leer { border-color:#c0392b; background:#fdecea; }
+  .faelle { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .faelle button { font:inherit; font-size:.9rem; border:1px solid var(--line); background:#fff; border-radius:8px; padding:5px 10px; cursor:pointer; }
+  .faelle button:hover { border-color:var(--acc); }
+  .quellen { font-size:.8rem; color:var(--muted); }
+  .quellen a { color:var(--muted); }
+  @keyframes fenster { from { opacity:0 } to { opacity:1 } }
+  .fenster { animation:fenster .5s ease-out; }
+</style>
+</head>
+<body>
+<main>
+  <section class="karte" aria-labelledby="t1">
+    <h2 id="t1">📊 Die Leitfossil-Tabelle</h2>
+    <p class="hinweis">Dünne Linie = die Gruppe lebte in dieser Zeit · <b>dicker Balken = häufig und «leitend»</b>. Klicke auf eine Fossilgruppe oder eine Periode für mehr Infos. Zeitachse massstäblich (unten alt, oben jung).</p>
+    <svg id="tabelle" viewBox="0 0 900 640" role="img" aria-label="Zeitliche Verbreitung von sechs Fossilgruppen im Phanerozoikum"></svg>
+    <div class="info" id="info" aria-live="polite">Tipp: Klicke auf eine Fossilgruppe (oben) oder auf eine Periode (links).</div>
+  </section>
+
+  <section class="karte" aria-labelledby="t2">
+    <h2 id="t2">🔎 Zeitfenster-Detektiv</h2>
+    <p class="hinweis">In einer Gesteinsschicht wurden Fossilien gefunden. Kreuze sie an: Die Tabelle zeigt <b>grün</b> das Zeitfenster, in dem <b>alle</b> diese Tiere gleichzeitig gelebt haben – nur dann kann die Schicht entstanden sein.</p>
+    <div class="funde" id="funde"></div>
+    <div class="ergebnis" id="ergebnis" aria-live="polite">Noch kein Fossil angekreuzt.</div>
+    <p class="hinweis" style="margin-top:8px">Fälle aus der Quest zum Ausprobieren:</p>
+    <div class="faelle" id="faelle"></div>
+  </section>
+
+  <p class="quellen">Quellen: Periodengrenzen nach <a href="https://stratigraphy.org/ICSchart/ChronostratChart2024-12German.pdf" target="_blank" rel="noopener">ICS International Chronostratigraphic Chart v2024/12</a>.
+    Verbreitung der Gruppen nach Wikipedia (<a href="https://en.wikipedia.org/wiki/Trilobite" target="_blank" rel="noopener">Trilobite</a>, <a href="https://en.wikipedia.org/wiki/Graptolite" target="_blank" rel="noopener">Graptolite</a>, <a href="https://en.wikipedia.org/wiki/Brachiopod" target="_blank" rel="noopener">Brachiopod</a>, <a href="https://en.wikipedia.org/wiki/Conodont" target="_blank" rel="noopener">Conodont</a>, <a href="https://en.wikipedia.org/wiki/Ammonoidea" target="_blank" rel="noopener">Ammonoidea</a>, <a href="https://en.wikipedia.org/wiki/Belemnitida" target="_blank" rel="noopener">Belemnitida</a>) und
+    <a href="https://ucmp.berkeley.edu/arthropoda/trilobita/trilobitafr.html" target="_blank" rel="noopener">UC Museum of Paleontology</a> (abgerufen 2026-11-29). «Leitend»-Bereiche vereinfacht für den Unterricht.</p>
+</main>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const el = (t, a = {}, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const zahl = n => String(n).replace(".", ",");
+
+// Perioden: Beginn in Mio. J. nach ICS v2024/12, Farben nach ICS
+const PERIODEN = [
+  ["Quartär", 2.58, 0, "#F9F97F"], ["Neogen", 23.04, 2.58, "#FFE619"], ["Paläogen", 66.0, 23.04, "#FD9A52"],
+  ["Kreide", 143.1, 66.0, "#7FC64E"], ["Jura", 201.4, 143.1, "#34B2C9"], ["Trias", 251.902, 201.4, "#812B92"],
+  ["Perm", 298.9, 251.902, "#F04028"], ["Karbon", 358.86, 298.9, "#67A599"], ["Devon", 419.62, 358.86, "#CB8C37"],
+  ["Silur", 443.1, 419.62, "#B3E1B6"], ["Ordovizium", 486.85, 443.1, "#009270"], ["Kambrium", 538.8, 486.85, "#7FA056"],
+];
+const AEREN = [["Känozoikum", 66.0, 0, "#F2F91D"], ["Mesozoikum", 251.902, 66.0, "#67C5CA"], ["Paläozoikum", 538.8, 251.902, "#99C08D"]];
+// Fossilgruppen: lebte [von, bis], leitend [von, bis] (Mio. J.)
+const GRUPPEN = [
+  { id: "trilobit", name: "Trilobiten", lebte: [521, 251.902], leit: [521, 443.1], icon: "trilobit",
+    text: "Gliederfüsser des Meeres mit dreigeteiltem Panzer. Lebten vom frühen Kambrium bis zum Ende des Perms (521–252 Mio. J.). Besonders im <b>Kambrium und Ordovizium</b> entwickelten sich die Arten sehr schnell – ideale Leitfossilien." },
+  { id: "graptolith", name: "Graptolithen", lebte: [486.85, 402], leit: [486.85, 402], icon: "graptolith",
+    text: "Kleine Tierkolonien, die frei im Meer schwebten (planktonische Graptolithen). Weltweit verbreitet, schnell entwickelt: wichtige Leitfossilien vom <b>Ordovizium bis ins frühe Devon</b>, dann ausgestorben." },
+  { id: "brachiopode", name: "Brachiopoden", lebte: [530, 0], leit: [486.85, 251.902], icon: "brachiopode",
+    text: "Armfüsser mit zwei Schalen – sehen aus wie Muscheln, sind aber keine. Leben seit dem Kambrium <b>bis heute</b>. Häufig und vielfältig vor allem im Erdaltertum (Ordovizium bis Perm). Weil die Gruppe so lange lebt, grenzt sie allein eine Schicht nur grob ein." },
+  { id: "conodont", name: "Conodonten", lebte: [506, 199.5], leit: [486.85, 201.4], icon: "conodont",
+    text: "Winzige zahnartige Mikrofossilien von aalförmigen Tieren. Vom Mittelkambrium bis zum frühesten Jura. Unter dem Mikroskop sehr genau bestimmbar – wichtige Leitfossilien vom <b>Ordovizium bis zur Trias</b>." },
+  { id: "ammonit", name: "Ammoniten", lebte: [409, 66], leit: [409, 66], icon: "ammonit",
+    text: "Kopffüsser mit spiraliger, gekammerter Schale. Vom frühen Devon bis zum Ende der Kreide (409–66 Mio. J.). Die Arten wechselten sehr schnell: <b>die</b> klassischen Leitfossilien von Devon bis Kreide, besonders im Jura." },
+  { id: "belemnit", name: "Belemniten", lebte: [234, 66], leit: [201.4, 66], icon: "belemnit",
+    text: "Tintenfisch-Verwandte mit einem geschossförmigen Innenskelett («Donnerkeil»). Von der späten Trias bis zum Ende der Kreide (234–66 Mio. J.). Wichtige Leitfossilien in <b>Jura und Kreide</b>." },
+];
+const ICONS = {
+  trilobit: '<ellipse cx="0" cy="0" rx="11" ry="14" fill="#8c7660"/><path d="M-11 -4 L11 -4 M-10 2 L10 2 M-8 7 L8 7" stroke="#5a4836" stroke-width="1.5"/><rect x="-3" y="-10" width="6" height="22" rx="3" fill="#6d5a46"/>',
+  graptolith: '<path d="M-2 14 L-2 -14" stroke="#555" stroke-width="2"/><path d="M-2 -12 l7 2 M-2 -6 l7 2 M-2 0 l7 2 M-2 6 l7 2 M-2 12 l7 2" stroke="#555" stroke-width="2"/>',
+  brachiopode: '<path d="M-13 4 Q0 -18 13 4 Q0 12 -13 4 Z" fill="#c9a77a" stroke="#7a5a32" stroke-width="1.5"/><path d="M0 -8 L0 8 M-6 -4 L-4 8 M6 -4 L4 8" stroke="#7a5a32" stroke-width="1"/>',
+  conodont: '<path d="M-12 8 L-8 -6 L-4 4 L0 -10 L4 4 L8 -6 L12 8 Z" fill="#e8d6a8" stroke="#8a6a3a" stroke-width="1.5"/>',
+  ammonit: '<circle r="13" fill="#e6c995" stroke="#8a6a3a" stroke-width="1.5"/><path d="M0 0 m0 -3 a3 3 0 1 1 -3 3 a6 6 0 1 1 6 -6 a9 9 0 1 1 -9 9" fill="none" stroke="#8a6a3a" stroke-width="1.5"/>',
+  belemnit: '<path d="M-3 -14 L3 -14 L4 8 L0 15 L-4 8 Z" fill="#a0673a" stroke="#5a3820" stroke-width="1.5"/>',
+};
+
+// Zeichnen: x-Spalten, y = Zeit (0 oben, 545 unten)
+const svg = document.getElementById("tabelle"), info = document.getElementById("info");
+const Y0 = 70, Y1 = 620, MAXT = 545, Y = t => Y0 + (Y1 - Y0) * t / MAXT;
+const XA = 10, XP = 50, XG = 190, BW = (890 - XG) / GRUPPEN.length, gx = i => XG + BW * (i + .5);
+const fensterG = el("g"), aerenG = el("g", {}, svg), perG = el("g", {}, svg);
+AEREN.forEach(([n, a, b, f]) => {
+  el("rect", { x: XA, y: Y(b), width: XP - XA - 2, height: Y(a) - Y(b), fill: f, stroke: "#fff" }, aerenG);
+  const t = el("text", { x: (XA + XP) / 2, y: (Y(a) + Y(b)) / 2, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#2b2418", transform: `rotate(-90 ${(XA + XP) / 2} ${(Y(a) + Y(b)) / 2})` }, aerenG); t.textContent = n;
+});
+PERIODEN.forEach(([n, a, b, f]) => {
+  const g = el("g", { class: "periode", tabindex: 0, role: "button", "aria-label": `${n}, ${zahl(a)} bis ${zahl(b)} Mio. Jahre` }, perG);
+  el("rect", { x: XP, y: Y(b), width: XG - XP - 40, height: Y(a) - Y(b), fill: f, stroke: "#fff" }, g);
+  el("rect", { x: XG - 40, y: Y(b), width: 900 - XG + 40, height: Y(a) - Y(b), fill: f, opacity: .18 }, g);
+  const h = Y(a) - Y(b);
+  if (h > 11) { const t = el("text", { x: XP + 6, y: (Y(a) + Y(b)) / 2 + 4, "font-size": h > 20 ? 13 : 10, fill: "#2b2418", "font-weight": 600 }, g); t.textContent = n; }
+  const z = el("text", { x: XG - 44, y: Y(a) + 3, "text-anchor": "end", "font-size": 10, fill: "#2b2418" }, svg); z.textContent = zahl(Math.round(a * 10) / 10);
+  const zeig = () => { info.innerHTML = `<b>${n}</b>: ${zahl(a)} bis ${zahl(b)} Mio. Jahre (Dauer ${zahl(Math.round((a - b) * 10) / 10)} Mio. J.)<br>Leitend: ${GRUPPEN.filter(gr => gr.leit[0] > b && gr.leit[1] < a).map(gr => gr.name).join(", ") || "– (keine der sechs Gruppen)"} · gelebt haben: ${GRUPPEN.filter(gr => gr.lebte[0] > b && gr.lebte[1] < a).map(gr => gr.name).join(", ") || "–"}`; };
+  g.addEventListener("click", zeig); g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); zeig(); } });
+});
+el("text", { x: XG - 44, y: Y0 - 4, "text-anchor": "end", "font-size": 10, fill: "#2b2418" }, svg).textContent = "heute 0";
+el("text", { x: XG - 44, y: Y1 + 14, "text-anchor": "end", "font-size": 10, fill: "#6b604c" }, svg).textContent = "Mio. J.";
+svg.append(fensterG);
+GRUPPEN.forEach((gr, i) => {
+  const x = gx(i), g = el("g", { class: "spalte", tabindex: 0, role: "button", "aria-label": `${gr.name}: Info` }, svg);
+  el("rect", { class: "kopf-bg", x: x - BW / 2 + 3, y: 4, width: BW - 6, height: 60, rx: 8, fill: "#fff", stroke: "#d8cdb4" }, g);
+  el("g", { transform: `translate(${x} 24)` }, g).innerHTML = ICONS[gr.icon];
+  el("text", { x, y: 56, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#2b2418" }, g).textContent = gr.name;
+  el("line", { x1: x, y1: Y(gr.lebte[0]), x2: x, y2: Y(gr.lebte[1]), stroke: "#2b2418", "stroke-width": 2 }, g);
+  el("rect", { x: x - 5, y: Y(gr.leit[1]), width: 10, height: Y(gr.leit[0]) - Y(gr.leit[1]), fill: "#2b2418", rx: 2 }, g);
+  el("rect", { x: x - BW / 2 + 3, y: Y0, width: BW - 6, height: Y1 - Y0, fill: "transparent" }, g);
+  const zeig = () => { svg.querySelectorAll(".spalte").forEach(s => s.classList.remove("an")); g.classList.add("an");
+    info.innerHTML = `<b>${gr.name}</b> · lebten ${zahl(gr.lebte[0])} bis ${gr.lebte[1] ? zahl(gr.lebte[1]) + " Mio. J." : "heute"} · leitend ${zahl(gr.leit[0])}–${zahl(gr.leit[1])} Mio. J.<br>${gr.text}`; };
+  g.addEventListener("click", zeig); g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); zeig(); } });
+});
+
+// Zeitfenster-Detektiv: Schnittmenge der Lebenszeiten
+const funde = document.getElementById("funde"), erg = document.getElementById("ergebnis"), gewaehlt = new Set();
+GRUPPEN.forEach(gr => {
+  const l = document.createElement("label"); l.innerHTML = `<input type="checkbox" value="${gr.id}">${gr.name}`;
+  l.querySelector("input").onchange = e => { e.target.checked ? gewaehlt.add(gr.id) : gewaehlt.delete(gr.id); l.classList.toggle("an", e.target.checked); fenster(); };
+  funde.append(l);
+});
+function periodenVon(a, b) {
+  const p = PERIODEN.filter(([, s, e]) => s > b && e < a).map(x => x[0]).reverse();
+  return p.length > 1 ? `${p[0]} bis ${p[p.length - 1]}` : p[0] || "–";
+}
+function fenster() {
+  fensterG.innerHTML = "";
+  const g = GRUPPEN.filter(x => gewaehlt.has(x.id));
+  if (!g.length) { erg.className = "ergebnis"; erg.textContent = "Noch kein Fossil angekreuzt."; return; }
+  const alt = Math.min(...g.map(x => x.lebte[0])), jung = Math.max(...g.map(x => x.lebte[1]));
+  if (alt <= jung) {
+    erg.className = "ergebnis leer";
+    erg.innerHTML = `❌ <b>Kein gemeinsames Zeitfenster!</b> ${g.map(x => x.name).join(" und ")} haben nie gleichzeitig gelebt. In einer ungestörten Schicht können sie nicht zusammen vorkommen – vielleicht wurde Gestein umgelagert oder die Schichten sind vertauscht.`;
+    return;
+  }
+  el("rect", { class: "fenster", x: XG - 40, y: Y(jung), width: 900 - XG + 40, height: Math.max(3, Y(alt) - Y(jung)), fill: "#2e7d32", opacity: .5, stroke: "#1b5e20", "stroke-width": 3 }, fensterG);
+  const dauer = Math.round((alt - jung) * 10) / 10;
+  erg.className = "ergebnis ok";
+  erg.innerHTML = `✅ Die Schicht entstand zwischen <b>${zahl(alt)} und ${jung ? zahl(jung) + " Mio. Jahren" : "heute"}</b> (${periodenVon(alt, jung)}). Zeitfenster: <b>${zahl(dauer)} Mio. Jahre</b> – ${dauer > 200 ? "sehr ungenau!" : dauer > 60 ? "eher grob." : "schon ziemlich genau!"}`;
+}
+const FAELLE = [["Fund 1: nur Brachiopoden", ["brachiopode"]], ["Fund 2: Graptolith + Trilobit", ["graptolith", "trilobit"]], ["Fund 3: Ammonit + Trilobit", ["ammonit", "trilobit"]],
+  ["Fund 4: Ammonit + Belemnit + Conodont", ["ammonit", "belemnit", "conodont"]], ["Fund 5: Belemnit + Trilobit", ["belemnit", "trilobit"]]];
+const faelle = document.getElementById("faelle");
+FAELLE.forEach(([n, ids]) => {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = n;
+  b.onclick = () => { gewaehlt.clear(); ids.forEach(i => gewaehlt.add(i)); funde.querySelectorAll("label").forEach(l => { const c = l.querySelector("input"); c.checked = gewaehlt.has(c.value); l.classList.toggle("an", c.checked); }); fenster(); };
+  faelle.append(b);
+});
+
+// Höhe an die Quest-Seite melden (eingebettet)
+if (parent !== window) { const m = document.querySelector("main"), melden = () => parent.postMessage({ iframeHoehe: Math.ceil(m.getBoundingClientRect().height) + 8 }, "*"); addEventListener("load", melden); new ResizeObserver(melden).observe(m); }
+</script>
+</body>
+</html>

@@ -118,20 +118,44 @@
           <span class="klein">(automatisch ${zahl(d.punkte || 0)} / ${zahl(f.max)} P.)</span>
           <div style="max-width:420px">${APP.messreiheSVG(w, { start: fe.start, zeilen: fe.zeilen, jahre: fe.jahre, erwartung: true })}</div></div>`;
       }).join("")}
-      ${tf.map(f => `<div><b>Teil ${esc(f.nr)}</b> (max ${zahl(f.max)} P.)
+      ${tf.map(f => `<div data-teil="${esc(f.nr)}"><b>Teil ${esc(f.nr)}</b> (max ${zahl(f.max)} P.)
         <div class="antwort">${esc(((a.antworten || {})[f.nr] || [""])[0] || "(leer)")}</div>
+        <div class="dateien"></div>
+        ${(f.raster || []).length ? `<table class="raster-klick">${f.raster.map((k, i) => `<tr><td>${esc(k.text)}</td><td class="pkt">
+          ${[0, .5, 1].map(q => `<button type="button" class="zweit" data-i="${i}" data-p="${Math.round(k.punkte * q * 2) / 2}">${zahl(Math.round(k.punkte * q * 2) / 2)}</button>`).join("")}
+          <input type="number" min="0" max="${k.punkte}" step="0.5" data-i="${i}" value="${(((a.lp_raster || {})[f.nr] || [])[i] || {}).punkte ?? ""}"> / ${zahl(k.punkte)}</td></tr>`).join("")}</table>` : ""}
         ${f.bewertung ? `<details><summary>Bewertungshinweis</summary>${f.bewertung}</details>` : ""}</div>`).join("")}
       <div class="zeile">
         <label>Punkte <input type="number" min="0" max="${max}" step="0.5" value="${a.lp_punkte ?? ""}"></label> <span class="klein">von ${zahl(max)}</span>
         <input type="text" placeholder="Kommentar für die Lernenden (freiwillig)" value="${esc(a.lp_kommentar || "")}">
         <button class="haupt">Speichern</button> <span class="klein st" aria-live="polite"></span>
       </div>`;
-    const [p, k] = d.querySelectorAll("input"), st = d.querySelector(".st");
-    d.querySelector("button").onclick = async () => {
+    const zeile = d.querySelector(".zeile"), [p, k] = zeile.querySelectorAll("input"), st = d.querySelector(".st");
+    // hochgeladene Dateien zeigen
+    tf.forEach(f => {
+      const liste = ((a.antworten || {})[f.nr] || [])[1], ziel = d.querySelector(`[data-teil="${CSS.escape(f.nr)}"] .dateien`);
+      if (Array.isArray(liste) && liste.length) liste.forEach(async pf => { const x = document.createElement("div"); x.className = "datei"; ziel.append(x); try { x.innerHTML = await APP.dateiVorschau(pf); } catch (e) { x.textContent = "(Datei nicht abrufbar)"; } });
+    });
+    // Raster: Klick auf 0 / halb / voll oder Zahl eingeben -> Summe in «Punkte»
+    const rasterWerte = () => {
+      const r = {}; let summe = 0, irgendwas = false;
+      tf.forEach(f => (f.raster || []).forEach((kr, i) => {
+        const e = d.querySelector(`[data-teil="${CSS.escape(f.nr)}"] input[data-i="${i}"]`), v = e && e.value !== "" ? Number(e.value) : null;
+        if (v != null) { irgendwas = true; summe += v; }
+        (r[f.nr] = r[f.nr] || []).push({ text: kr.text, punkte: v ?? 0, max: kr.punkte });
+      }));
+      return irgendwas ? { r, summe } : null;
+    };
+    d.querySelectorAll(".raster-klick button").forEach(b => b.onclick = () => {
+      const e = b.closest("td").querySelector("input"); e.value = b.dataset.p; e.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    d.querySelectorAll(".raster-klick input").forEach(e => e.addEventListener("input", () => { const rw = rasterWerte(); if (rw) p.value = rw.summe; }));
+    zeile.querySelector("button").onclick = async () => {
       const v = Number(p.value.replace(",", "."));
       if (p.value === "" || isNaN(v) || v < 0 || v > max) { st.textContent = `Bitte 0 bis ${zahl(max)} eingeben.`; return; }
       st.textContent = "Speichert …";
-      try { await DB.bewerten(a.id, v, k.value.trim()); await laden(); }
+      const rw = rasterWerte();
+      try { rw ? await DB.bewertenRaster(a.id, v, k.value.trim(), rw.r) : await DB.bewerten(a.id, v, k.value.trim()); await laden(); }
       catch (e) { st.textContent = "Fehler: " + e.message; }
     };
     return d;

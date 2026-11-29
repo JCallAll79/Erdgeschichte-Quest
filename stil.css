@@ -45,6 +45,25 @@ table.liste th { background:#efe5cc; }
 /* Breite Tabellen in Fragen: seitlich scrollen statt über den Rand ragen */
 .frage .inhalt table { display:block; max-width:100%; overflow-x:auto; }
 
+/* Aus eingebettetem Material übernommene Werte kurz grün aufleuchten lassen */
+.eingabe.uebernommen { animation:uebernommen 2.5s ease-out; }
+@keyframes uebernommen { 0%, 40% { background:#c8e6c9; outline:3px solid #66bb6a; } 100% { background:transparent; outline:3px solid transparent; } }
+/* Lernprodukte: Datei-Upload und Bewertungsraster */
+.eingabe.datei-feld { display:block; margin-top:8px; padding:8px; border:2px dashed var(--line); border-radius:10px; background:#fffdf7; }
+.datei-knopf { display:inline-block; background:var(--acc); color:#fff; border-radius:999px; padding:7px 16px; cursor:pointer; font-weight:600; }
+.datei-knopf[hidden] { display:none; }
+.datei-liste { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+.datei { display:flex; flex-direction:column; gap:4px; align-items:flex-start; font-size:.9rem; }
+.datei-bild { max-width:220px; max-height:180px; border-radius:6px; border:1px solid var(--line); }
+.datei-video { max-width:320px; border-radius:6px; }
+.raster { margin-top:10px; background:#fff8e1; border-left:4px solid var(--gold); border-radius:6px; padding:8px 12px; font-size:.92rem; }
+.raster table, .raster-klick { width:100%; border-collapse:collapse; margin-top:4px; }
+.raster td, .raster-klick td { border-bottom:1px solid var(--line); padding:4px 6px; vertical-align:top; }
+.raster td.pkt, .raster-klick td.pkt { white-space:nowrap; text-align:right; }
+.raster.bewertet { background:#eef8ef; border-left-color:#2e7d32; }
+.raster-klick { font-size:.88rem; margin:6px 0; }
+.raster-klick button { padding:2px 8px; margin-right:2px; }
+.raster-klick input { width:4.5em; }
 .foto-hinweis { background:#eef4fb; border-left:4px solid #3f7fc4; padding:6px 10px; border-radius:4px; font-size:.9rem; }
 
 /* S07: Erdgeschichte als ein Tag (24-h-Uhr) */
@@ -103,12 +122,13 @@ td img.quest-bild { max-width:180px; }
 .qg-arme { transform-box:fill-box; transform-origin:50% 0; animation:qg-schwingen 3.2s ease-in-out infinite alternate; }
 .qg-ruessel { transform-box:fill-box; transform-origin:50% 0; animation:qg-schwingen 2.6s ease-in-out infinite alternate; }
 @keyframes qg-schwingen { from { transform:rotate(-4deg) } to { transform:rotate(4deg) } }
+.qg-lupe { transform-box:fill-box; transform-origin:80% 100%; animation:qg-wackeln 2.2s ease-in-out infinite alternate; }
 .qg-glanz { transform-box:fill-box; transform-origin:center; animation:qg-glanz 5s linear infinite; }
 @keyframes qg-glanz { from { transform:rotate(20deg) translateX(-90px) } to { transform:rotate(20deg) translateX(150px) } }
 @keyframes qg-reden { from { transform:scaleY(.35) } to { transform:scaleY(1) } }
 .qg-sand { animation:qg-rieseln 6s linear infinite; transform-origin:100px 262px; }
 @keyframes qg-rieseln { from { transform:scaleY(1) } to { transform:scaleY(.25) } }
-@media (prefers-reduced-motion: reduce) { .qg-koerper, .qg-lider, .qg-sand, .qg-fuehler, .qg-arme, .qg-ruessel, .qg-glanz, .questgeber.spricht .qg-mund-auf { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .qg-koerper, .qg-lider, .qg-sand, .qg-fuehler, .qg-arme, .qg-ruessel, .qg-glanz, .qg-lupe, .questgeber.spricht .qg-mund-auf { animation:none; } }
 @media (max-width:600px) {
   .questgeber { flex-direction:column; align-items:center; }
   .qg-figur { flex-basis:auto; } .qg-figur svg { width:130px; }

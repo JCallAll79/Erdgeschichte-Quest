@@ -21,6 +21,11 @@
   <div class="karte-box" id="fragen" hidden></div>
 </main>
 <script>
+// Eingebettetes Material (z. B. Z01 Steinbruch) meldet seine Höhe -> iframe passend gross machen
+window.addEventListener("message", e => {
+  if (!e.data || !e.data.iframeHoehe) return;
+  document.querySelectorAll("iframe.material-einbettung").forEach(f => { if (f.contentWindow === e.source) f.style.height = (e.data.iframeHoehe + 12) + "px"; });
+});
 (async () => {
   const { DB, esc, zahl, datum } = APP;
   const id = new URLSearchParams(location.search).get("id") || "";
@@ -218,6 +223,49 @@
     sec() ? platz.zeichnen() : setTimeout(platz.zeichnen);
   }
 
+  // Lernprodukt hochladen (Foto, PDF, Audio, Video) – Wert = Liste der Dateipfade im Speicher «abgaben»
+  const ANNEHMEN = { bild: "image/*", pdf: "application/pdf", audio: "audio/*", video: "video/*" };
+  const NAMEN_T = { bild: "Foto/Bild", pdf: "PDF", audio: "Audio", video: "Video" };
+  function dateiFeld(cfg, nr) {
+    const w = document.createElement("div");
+    w.className = "eingabe datei-feld"; w.dataset.nr = nr; w.dataset.k = 1; w.dataset.typ = "dateien";
+    const max = cfg.max > 0 ? cfg.max : 5;
+    w.innerHTML = `<label class="datei-knopf">📎 ${cfg.typen.map(t => NAMEN_T[t] || t).join(" / ")} hochladen
+        <input type="file" ${max > 1 ? "multiple" : ""} accept="${cfg.typen.map(t => ANNEHMEN[t] || "").join(",")}" hidden></label>
+      <span class="klein datei-info">höchstens ${max} ${max === 1 ? "Datei" : "Dateien"} · nur du und deine Lehrperson sehen sie</span>
+      <div class="datei-liste"></div><span class="klein datei-status" aria-live="polite"></span>`;
+    w.dateien = [];
+    const liste = w.querySelector(".datei-liste"), st = w.querySelector(".datei-status"), inp = w.querySelector("input");
+    let lauf = 0;   // nur die jüngste Anzeige zählt (sonst erscheinen Dateien doppelt)
+    const zeigen = async () => {
+      const meinLauf = ++lauf;
+      const teile = [];
+      for (const p of w.dateien) { let h; try { h = await APP.dateiVorschau(p); } catch (e) { h = "(Datei nicht abrufbar)"; } teile.push([p, h]); }
+      if (meinLauf !== lauf) return;
+      liste.innerHTML = "";
+      for (const [p, h] of teile) {
+        const d = document.createElement("div"); d.className = "datei"; d.innerHTML = h;
+        if (!inp.disabled) { const x = document.createElement("button"); x.type = "button"; x.className = "zweit"; x.textContent = "✕ entfernen";
+          x.onclick = () => { w.dateien = w.dateien.filter(q => q !== p); zeigen(); w.dispatchEvent(new Event("input", { bubbles: true })); }; d.append(x); }
+        liste.append(d);
+      }
+      w.querySelector(".datei-knopf").hidden = inp.disabled || w.dateien.length >= max;
+    };
+    inp.onchange = async () => {
+      const neu = [...inp.files].slice(0, max - w.dateien.length);
+      for (const d of neu) {
+        st.textContent = `«${d.name}» wird hochgeladen …`;
+        try { w.dateien.push(await DB.hochladen(quest.id, d)); st.textContent = "✓ hochgeladen"; }
+        catch (e) { st.textContent = "Fehler: " + e.message; }
+      }
+      inp.value = ""; await zeigen(); w.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    w.setzen = v => { w.dateien = Array.isArray(v) ? v.slice() : []; zeigen(); };
+    w.sperren = () => { inp.disabled = true; zeigen(); };
+    zeigen();
+    return w;
+  }
+
   function frageBauen(f) {
     const d = document.createElement("section");
     d.className = "frage"; d.dataset.nr = f.nr;
@@ -246,6 +294,12 @@
       const zaehlen = () => { const n = (ta.value.trim().match(/\S+/g) || []).length; wz.textContent = `${n} Wörter` + (f.min_woerter ? ` (verlangt: ${f.min_woerter}–${f.max_woerter || "…"})` : ""); };
       ta.addEventListener("input", zaehlen); w.zaehlen = zaehlen; zaehlen();
       inh.append(w);
+      if (f.datei) inh.append(dateiFeld(f.datei, f.nr));
+      if (f.raster && f.raster.length) {
+        const r = document.createElement("div"); r.className = "raster";
+        r.innerHTML = `<b>📋 So wird bewertet</b><table>${f.raster.map(k => `<tr><td>${esc(k.text)}</td><td class="pkt">${zahl(k.punkte)} P.</td></tr>`).join("")}</table>`;
+        inh.append(r);
+      }
     }
     return d;
   }
@@ -257,12 +311,18 @@
     if (t === "zahl") { const s = w.querySelector("input").value.replace(/['’\s]/g, "").replace(",", "."); return s === "" || isNaN(+s) ? null : +s; }
     if (t === "text") return w.querySelector("textarea").value;
     if (t === "messreihe") return w.lesen();
+    if (t === "dateien") return w.dateien.slice();
     return w.querySelector("input").value;
   }
   function wertSetzen(w, v) {
     const t = w.dataset.typ;
     if (v == null) return;
     if (t === "messreihe") w.setzen(Array.isArray(v) ? v : []);
+    else if (t === "dateien") w.setzen(v);
+    else if (t === "wahl" && typeof v === "string" && isNaN(+v)) {   // Text (z. B. «ja») -> passende Auswahl
+      const o = [...w.querySelectorAll("option")].find(x => x.textContent.trim().toLowerCase() === v.toLowerCase());
+      if (o) w.querySelector("select").value = o.value;
+    }
     else if (t === "wahl") w.querySelector("select").value = String(v);
     else if (t === "mehrfach") w.querySelectorAll("input").forEach(c => c.checked = v.includes(+c.value));
     else if (t === "zahl") w.querySelector("input").value = String(v).replace(".", ",");
@@ -274,6 +334,22 @@
     box.querySelectorAll(".eingabe").forEach(w => { (a[w.dataset.nr] = a[w.dataset.nr] || [])[+w.dataset.k] = wertLesen(w); });
     return a;
   }
+  // Eingebettetes Material (z. B. S05 Dendro-Labor) überträgt Ergebnisse direkt in die Felder
+  window.addEventListener("message", e => {
+    if (!e.data || !e.data.questFelder) return;
+    const box = document.getElementById("fragen");
+    let n = 0;
+    for (const [nr, werte] of Object.entries(e.data.questFelder)) (werte || []).forEach((v, k) => {
+      if (v == null) return;
+      const w = box.querySelector(`.eingabe[data-nr="${CSS.escape(nr)}"][data-k="${k}"]`);
+      if (!w || w.querySelector("input:disabled, select:disabled")) return;   // nach der Abgabe nichts mehr ändern
+      wertSetzen(w, v); n++;
+      w.classList.remove("uebernommen"); void w.offsetWidth; w.classList.add("uebernommen");
+    });
+    if (n) APP.speicherSchreiben(ENTWURF, sammeln(box));
+    if (e.source) e.source.postMessage({ questFelderOk: n }, "*");
+  });
+
   function fuellen(box, antworten) {
     box.querySelectorAll(".eingabe").forEach(w => wertSetzen(w, (antworten[w.dataset.nr] || [])[+w.dataset.k]));
     box.querySelectorAll(".erdtag-uhr").forEach(u => u.zeichnen && u.zeichnen());
@@ -326,6 +402,15 @@
     box.querySelectorAll("input, select, textarea").forEach(e => e.disabled = true);
     box.querySelectorAll(".mr-erw").forEach(e => e.disabled = false);   // Erwartung darf man auch danach ein-/ausblenden
     box.querySelectorAll(".mr-plus").forEach(e => e.style.display = "none");
+    box.querySelectorAll(".datei-feld").forEach(w => w.sperren && w.sperren());
+    // Bewertungsraster der Lehrperson: Punkte pro Kriterium anzeigen
+    if (a.lp_raster) for (const [nr, liste] of Object.entries(a.lp_raster)) {
+      const sec = box.querySelector(`.frage[data-nr="${CSS.escape(nr)}"]`);
+      if (!sec || !Array.isArray(liste)) continue;
+      const r = document.createElement("div"); r.className = "raster bewertet";
+      r.innerHTML = `<b>📋 Bewertung deiner Lehrperson</b><table>${liste.map(k => `<tr><td>${esc(k.text)}</td><td class="pkt">${zahl(k.punkte)} / ${zahl(k.max)} P.</td></tr>`).join("")}</table>`;
+      sec.append(r);
+    }
     box.querySelectorAll(".erdtag-uhr").forEach(u => u.zeichnen && u.zeichnen());   // jetzt mit Erdzeitalter-Ring
     for (const f of I.fragen) {
       const d = a.details[f.nr], sec = box.querySelector(`.frage[data-nr="${CSS.escape(f.nr)}"]`);

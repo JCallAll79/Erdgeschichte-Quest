@@ -160,6 +160,41 @@ window.QUESTGEBER = (() => {
         </g></svg>`,
     },
 
+    // Gneisbert, der Gesteinsdetektiv: ein gestreifter Gneis-Stein mit Detektivmütze und wackelnder Lupe (Z01)
+    Gneisbert: {
+      titel: "Gesteinsdetektiv der Gilde",
+      stimme: { art: "maennlich", namen: ["Florian", "Conrad", "Killian"], pitch: 1.0, rate: 1.05 },
+      svg: `<svg viewBox="0 0 200 340" aria-hidden="true">
+        <defs><clipPath id="qggn-k"><path d="M38 190 Q30 120 80 104 Q130 92 160 120 Q186 150 172 220 Q160 290 100 296 Q46 296 38 250 Z"/></clipPath></defs>
+        <g class="qg-koerper">
+          <path d="M78 290 L72 330 L92 330 L94 292 Z M120 290 L118 330 L138 330 L132 290 Z" fill="#5a5560"/>
+          <ellipse cx="82" cy="332" rx="16" ry="6" fill="#3e3a44"/><ellipse cx="128" cy="332" rx="16" ry="6" fill="#3e3a44"/>
+          <path d="M38 190 Q30 120 80 104 Q130 92 160 120 Q186 150 172 220 Q160 290 100 296 Q46 296 38 250 Z" fill="#cfcbd2"/>
+          <g clip-path="url(#qggn-k)" fill="none" stroke-width="9">
+            ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(i => `<path d="M20 ${110 + i * 16} Q70 ${100 + i * 16} 110 ${112 + i * 16} T200 ${108 + i * 16}" stroke="${i % 2 ? "#4a4652" : "#e9e6ec"}"/>`).join("")}
+          </g>
+          <path d="M38 190 Q30 120 80 104 Q130 92 160 120 Q186 150 172 220 Q160 290 100 296 Q46 296 38 250 Z" fill="none" stroke="#3e3a44" stroke-width="3"/>
+          <path d="M44 110 Q100 54 162 108 Q100 92 44 110 Z" fill="#8a6a44" stroke="#5a4028" stroke-width="2"/>
+          <path d="M60 100 Q100 40 146 98" fill="#9c7a50" stroke="#5a4028" stroke-width="2"/>
+          <path d="M70 78 L136 78 M64 90 L142 90 M86 58 L82 100 M104 52 L104 100 M122 58 L126 100" stroke="#6e5232" stroke-width="2" opacity=".6"/>
+          <path d="M40 112 Q20 118 26 132 Q40 124 52 116 Z" fill="#8a6a44" stroke="#5a4028" stroke-width="2"/>
+          <ellipse cx="84" cy="150" rx="16" ry="15" fill="#fff" stroke="#3e3a44" stroke-width="2"/><ellipse cx="128" cy="150" rx="16" ry="15" fill="#fff" stroke="#3e3a44" stroke-width="2"/>
+          <circle cx="88" cy="153" r="7" fill="#2b2418"/><circle cx="124" cy="153" r="7" fill="#2b2418"/>
+          <circle cx="90" cy="150" r="2.4" fill="#fff"/><circle cx="126" cy="150" r="2.4" fill="#fff"/>
+          <g class="qg-lider" fill="#cfcbd2"><rect x="67" y="134" width="34" height="32"/><rect x="111" y="134" width="34" height="32"/></g>
+          <path d="M68 130 L98 136 M144 128 L114 136" stroke="#3e3a44" stroke-width="4" stroke-linecap="round"/>
+          <path class="qg-mund-zu" d="M92 190 Q106 200 120 190" stroke="#3e3a44" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+          <ellipse class="qg-mund-auf" cx="106" cy="193" rx="9" ry="7" fill="#3e3a44"/>
+          <path d="M44 220 Q24 228 22 250" stroke="#5a5560" stroke-width="9" fill="none" stroke-linecap="round"/>
+          <g class="qg-lupe">
+            <path d="M168 214 Q186 196 182 172" stroke="#5a5560" stroke-width="9" fill="none" stroke-linecap="round"/>
+            <path d="M182 172 L170 146" stroke="#6e4a2a" stroke-width="7" stroke-linecap="round"/>
+            <circle cx="162" cy="126" r="22" fill="#d9eef6" fill-opacity=".55" stroke="#b8892f" stroke-width="6"/>
+            <path d="M150 116 Q156 108 166 108" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
+          </g>
+        </g></svg>`,
+    },
+
     // Der Spiegel der Zeit: goldener Spiegel, im Glas die jüngsten Gesteinsschichten, schimmerndes Licht
     "Spiegel der Zeit": {
       titel: "Hüter des letzten Splitters",
