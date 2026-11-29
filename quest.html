@@ -50,7 +50,9 @@
 
   function kopfZeigen() {
     const rest = erlaubt() - abgaben.length, frei = freieSanduhren();
-    const mat = (I.material || []).map(m => `<li>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.titel)}</a>` : esc(m.titel)}${m.hinweis ? ` <span class="klein">(${esc(m.hinweis)})</span>` : ""}</li>`).join("");
+    const mat = (I.material || []).map(m => `<li>${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.titel)}</a>`
+        : m.geschuetzt ? `<a href="#" data-geschuetzt="${esc(m.geschuetzt)}">${esc(m.titel)}</a> 🔒`
+        : esc(m.titel)}${m.hinweis ? ` <span class="klein">(${esc(m.hinweis)})</span>` : ""}</li>`).join("");
     const vt = (I.vertiefung || []).map(v => `<li>${esc(v.thema)} → ${ONLINE.has(v.id)
         ? `<a href="quest.html?id=${encodeURIComponent(v.id)}">«${esc(v.name)}» (${esc(v.id)})</a>`
         : `«${esc(v.name)}» (${esc(v.id)}) <span class="klein">– auf der Karte, bald online</span>`}</li>`).join("");
@@ -60,6 +62,14 @@
       <p class="klein">Höchstpunktzahl ${zahl(quest.max_punkte)} · ${quest.versuche === 1 ? "1 Versuch" : quest.versuche + " Versuche"}${sanduhrHier() ? " + 1 mit Sanduhr" : ""}, der beste zählt · noch <b>${rest}</b> ${rest === 1 ? "Versuch" : "Versuche"} übrig
         · ⏳ Deine Sanduhren: <b>${frei}</b></p>`;
     if (window.QUESTGEBER) QUESTGEBER.einbauen(kopf);
+    APP.bilderLaden(kopf);
+    // Geschütztes Material (z. B. Text aus dem Originalblatt): Link erst beim Klick holen, gilt 1 Stunde
+    kopf.querySelectorAll("a[data-geschuetzt]").forEach(a => a.onclick = async e => {
+      e.preventDefault();
+      const fenster = window.open("", "_blank");
+      try { const url = await DB.bildUrl(a.dataset.geschuetzt); if (fenster) fenster.location = url; else location.href = url; }
+      catch (err) { if (fenster) fenster.close(); APP.meldung("Material konnte nicht geladen werden: " + err.message); }
+    });
   }
 
   function verlaufZeigen() {
@@ -91,6 +101,49 @@
     return w;
   }
 
+  // Messreihe eines Zerfalls-Experiments: Tabelle (übrige Atome pro Wurf) + Diagramm, das sich selbst zeichnet
+  function messreiheFeld(fe, nr) {
+    const w = document.createElement("div");
+    w.className = "eingabe messreihe"; w.dataset.nr = nr; w.dataset.k = 0; w.dataset.typ = "messreihe";
+    const N = fe.start || 100, J = fe.jahre || 0;
+    let zeilen = fe.zeilen || 7;
+    w.innerHTML = `<div class="mr-gitter"><div>
+        <table class="mr-tab"><thead><tr><th>Wurf</th>${J ? "<th>Jahre</th>" : ""}<th>C-14 übrig</th><th>N-14</th></tr></thead><tbody></tbody></table>
+        <p><button type="button" class="zweit mr-plus">+ Wurf</button></p>
+        <p class="klein mr-warn" aria-live="polite"></p></div>
+      <div><div class="mr-dia"></div><label class="klein"><input type="checkbox" class="mr-erw"> Erwartung zeigen (immer genau die Hälfte)</label></div></div>`;
+    const tb = w.querySelector("tbody");
+    const tausend = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    const roh = () => [...tb.querySelectorAll("input")].map(e => { const s = e.value.replace(/['’\s]/g, ""); return s === "" || isNaN(+s) ? null : Math.round(+s); });
+    function zeichnen() {
+      const a = roh(), warn = [];
+      a.forEach((v, i) => {
+        const tr = tb.rows[i + 1], feld = tr.querySelector("input"), n = tr.querySelector(".mr-n");
+        feld.classList.remove("falsch-eingabe"); n.textContent = "";
+        if (v == null) return;
+        const vorher = i === 0 ? N : a[i - 1];
+        if (v < 0 || v > N) { warn.push(`Wurf ${i + 1}: Zahl zwischen 0 und ${N} eingeben.`); feld.classList.add("falsch-eingabe"); return; }
+        if (vorher != null && v > vorher) { warn.push(`Wurf ${i + 1}: Es können nicht mehr C-14-Atome werden als vorher (${vorher}).`); feld.classList.add("falsch-eingabe"); }
+        n.textContent = N - v;
+      });
+      w.querySelector(".mr-warn").textContent = warn.join(" ");
+      w.querySelector(".mr-dia").innerHTML = APP.messreiheSVG(a, { start: N, zeilen, jahre: J, erwartung: w.querySelector(".mr-erw").checked });
+    }
+    function bauen(werte = []) {
+      let h = `<tr><td>0 (Start)</td>${J ? "<td>0</td>" : ""}<td><b>${N}</b></td><td>0</td></tr>`;
+      for (let i = 1; i <= zeilen; i++)
+        h += `<tr><td>${i}</td>${J ? `<td>${tausend(i * J)}</td>` : ""}<td><input type="text" inputmode="numeric" size="5" aria-label="Übrige C-14-Atome nach Wurf ${i}" value="${werte[i - 1] ?? ""}"></td><td class="mr-n"></td></tr>`;
+      tb.innerHTML = h; zeichnen();
+    }
+    w.lesen = () => { const a = roh(); while (a.length && a[a.length - 1] == null) a.pop(); return a; };
+    w.setzen = v => { zeilen = Math.max(zeilen, (v || []).length); bauen(v || []); };
+    tb.addEventListener("input", zeichnen);
+    w.querySelector(".mr-erw").addEventListener("change", e => { e.stopPropagation(); zeichnen(); });
+    w.querySelector(".mr-plus").onclick = () => { if (zeilen < 12) { const a = roh(); zeilen++; bauen(a); } };
+    bauen();
+    return w;
+  }
+
   function frageBauen(f) {
     const d = document.createElement("section");
     d.className = "frage"; d.dataset.nr = f.nr;
@@ -108,6 +161,8 @@
       inh.append(t);
     } else if (f.typ === "kurz") {
       inh.append(eingabe(f.felder[0], f.nr, 0));
+    } else if (f.typ === "messreihe") {
+      inh.append(messreiheFeld(f.felder[0], f.nr));
     } else if (f.typ === "text") {
       const w = document.createElement("div");
       w.className = "eingabe"; w.style.display = "block"; w.dataset.nr = f.nr; w.dataset.k = 0; w.dataset.typ = "text";
@@ -126,12 +181,14 @@
     if (t === "mehrfach") return [...w.querySelectorAll("input:checked")].map(c => +c.value);
     if (t === "zahl") { const s = w.querySelector("input").value.replace(/['’\s]/g, "").replace(",", "."); return s === "" || isNaN(+s) ? null : +s; }
     if (t === "text") return w.querySelector("textarea").value;
+    if (t === "messreihe") return w.lesen();
     return w.querySelector("input").value;
   }
   function wertSetzen(w, v) {
     const t = w.dataset.typ;
     if (v == null) return;
-    if (t === "wahl") w.querySelector("select").value = String(v);
+    if (t === "messreihe") w.setzen(Array.isArray(v) ? v : []);
+    else if (t === "wahl") w.querySelector("select").value = String(v);
     else if (t === "mehrfach") w.querySelectorAll("input").forEach(c => c.checked = v.includes(+c.value));
     else if (t === "zahl") w.querySelector("input").value = String(v).replace(".", ",");
     else if (t === "text") { w.querySelector("textarea").value = v; w.zaehlen && w.zaehlen(); }
@@ -151,6 +208,7 @@
     const box = document.getElementById("fragen");
     box.hidden = false; box.innerHTML = `<h2>${titel}</h2>`;
     I.fragen.forEach(f => box.append(frageBauen(f)));
+    APP.bilderLaden(box);
     return box;
   }
 
@@ -190,6 +248,8 @@
     const box = fragenBox(`Versuch ${a.versuch} · ${zahl(APP.punkteVon(a))} von ${zahl(quest.max_punkte)} Punkten`);
     fuellen(box, a.antworten);
     box.querySelectorAll("input, select, textarea").forEach(e => e.disabled = true);
+    box.querySelectorAll(".mr-erw").forEach(e => e.disabled = false);   // Erwartung darf man auch danach ein-/ausblenden
+    box.querySelectorAll(".mr-plus").forEach(e => e.style.display = "none");
     for (const f of I.fragen) {
       const d = a.details[f.nr], sec = box.querySelector(`.frage[data-nr="${CSS.escape(f.nr)}"]`);
       if (!d || !sec) continue;

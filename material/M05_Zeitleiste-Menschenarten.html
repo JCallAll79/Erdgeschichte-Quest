@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeitleiste Menschenarten</title>
+<style>
+  :root { --bg:#f4efe4; --ink:#2b2418; --card:#fffaf0; --acc:#8c3b2a; --muted:#6b604c; --line:#d8cdb4; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 18px; background:var(--acc); color:#fff; }
+  header h1 { margin:0; font-size:1.25rem; }
+  header p { margin:4px 0 0; font-size:.9rem; opacity:.9; }
+  main { max-width:1100px; margin:auto; padding:16px; }
+  .karte { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .reihe { display:grid; grid-template-columns: 190px 1fr; align-items:center; gap:8px; margin:5px 0; }
+  .name { font-size:.9rem; cursor:pointer; text-align:right; padding-right:4px; }
+  .name:hover, .name:focus { color:var(--acc); text-decoration:underline; }
+  .spur { position:relative; height:20px; background:#ece4d2; border-radius:4px; }
+  .balken { position:absolute; top:0; bottom:0; border-radius:4px; cursor:pointer; }
+  .gruppe-homo { background:#e3a44d; } .gruppe-para { background:#8bbf5a; } .gruppe-vor { background:#a8725a; }
+  .lebt { outline:3px solid #222; }
+  .linie { position:absolute; top:-6px; bottom:-6px; width:2px; background:#c0392b; pointer-events:none; }
+  .achse { display:grid; grid-template-columns:190px 1fr; gap:8px; font-size:.75rem; color:var(--muted); }
+  .achse div { display:flex; justify-content:space-between; }
+  input[type=range] { width:100%; }
+  .regler { display:grid; grid-template-columns:190px 1fr; gap:8px; align-items:center; }
+  #jetzt { font-weight:700; }
+  .legende span { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:middle; margin:0 4px 0 12px; }
+  @media (max-width:640px){ .reihe, .achse, .regler { grid-template-columns: 110px 1fr; } .name { font-size:.8rem; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Menschenarten: Wer lebte wann?</h1>
+  <p>Bewege den Schieberegler durch die Zeit. Schwarz umrandete Balken = diese Arten lebten zu diesem Zeitpunkt. Klicke auf einen Namen für Infos.</p>
+</header>
+<main>
+  <div class="karte">
+    <div class="regler"><label for="zeit">Zeitpunkt: <span id="jetzt"></span></label>
+      <input type="range" id="zeit" min="0" max="3000" step="10" value="2500" aria-describedby="jetzt"></div>
+    <p id="gleichzeitig"></p>
+    <div id="leiste"></div>
+    <div class="achse"><span></span><div><span>3 Mio. J.</span><span>2,5</span><span>2</span><span>1,5</span><span>1</span><span>0,5</span><span>heute</span></div></div>
+    <p class="legende"><span class="gruppe-vor"></span>Vormenschen <span class="gruppe-para"></span>Paranthropus <span class="gruppe-homo"></span>Urmenschen / Gattung Homo</p>
+  </div>
+  <div class="karte" id="info" aria-live="polite"><b>Info</b><p>Klicke auf eine Art.</p></div>
+  <p style="font-size:.8rem;color:var(--muted)">Zeiträume gerundet, Stand der Forschung 2024 (u. a. Smithsonian Human Origins Program). Neue Funde verschieben die Grenzen immer wieder.</p>
+</main>
+<script>
+// Zeiten in tausend Jahren vor heute (ka)
+const A = [
+  { n:"Australopithecus afarensis", g:"vor", von:3700, bis:2900, t:"Vormensch, bekannt durch «Lucy» (Äthiopien). Ging aufrecht, kletterte aber noch gut. Gehirn kaum grösser als beim Schimpansen." },
+  { n:"Australopithecus africanus", g:"vor", von:3000, bis:2400, t:"Vormensch aus Südafrika. Aufrechter Gang, kleines Gehirn." },
+  { n:"Paranthropus boisei", g:"para", von:2300, bis:1200, t:"Seitenzweig mit riesigen Backenzähnen und kräftigen Kaumuskeln – spezialisiert auf harte Pflanzenkost. Ausgestorben ohne Nachfahren." },
+  { n:"Homo rudolphensis", g:"homo", von:2500, bis:1800, t:"Eine der ältesten Arten der Gattung Homo (Ostafrika). Grösseres Gehirn als die Vormenschen." },
+  { n:"Homo habilis", g:"homo", von:2400, bis:1400, t:"«Geschickter Mensch»: stellte einfache Steinwerkzeuge her (Oldowan-Kultur)." },
+  { n:"Homo erectus", g:"homo", von:1900, bis:110, t:"Erste Menschenart, die Afrika verliess und bis nach Asien kam. Nutzte vermutlich das Feuer. Lebte in Indonesien bis vor rund 110 000 Jahren." },
+  { n:"Homo antecessor", g:"homo", von:1200, bis:800, t:"Früher Europäer, Funde in Atapuerca (Spanien)." },
+  { n:"Homo heidelbergensis", g:"homo", von:700, bis:200, t:"Lebte in Afrika und Europa, jagte Grosswild mit Holzspeeren. Möglicher Vorfahre von Neandertaler und Homo sapiens." },
+  { n:"Homo neanderthalensis", g:"homo", von:400, bis:40, t:"Neandertaler: Europa und Westasien, an Kälte angepasst, bestattete Tote. Viele heutige Menschen tragen 1–2 % Neandertaler-Erbgut." },
+  { n:"Homo naledi", g:"homo", von:335, bis:236, t:"Aus einer Höhle in Südafrika. Kleines Gehirn, aber erstaunlich jung – lebte gleichzeitig mit frühen Homo sapiens." },
+  { n:"Denisova-Mensch", g:"homo", von:200, bis:50, t:"Vor allem durch Erbgut aus einem Fingerknochen (Sibirien) bekannt. Menschen in Ozeanien tragen bis 5 % Denisova-Erbgut." },
+  { n:"Homo luzonensis", g:"homo", von:130, bis:50, t:"Kleinwüchsige Art von der Insel Luzon (Philippinen), 2019 beschrieben." },
+  { n:"Homo floresiensis", g:"homo", von:100, bis:50, t:"«Hobbit» von der Insel Flores (Indonesien), nur etwa 1 m gross." },
+  { n:"Homo sapiens", g:"homo", von:300, bis:0, t:"Moderner Mensch. Älteste Funde: Jebel Irhoud (Marokko), rund 300 000 Jahre. Heute die einzige lebende Menschenart." }
+];
+const MAXKA = 3000, pos = ka => (MAXKA - Math.min(ka, MAXKA)) / MAXKA * 100;
+const leiste = document.getElementById("leiste");
+A.forEach((a, i) => {
+  const r = document.createElement("div"); r.className = "reihe";
+  r.innerHTML = `<div class="name" tabindex="0" role="button">${a.n}</div>
+    <div class="spur"><div class="balken gruppe-${a.g}" style="left:${pos(a.von)}%;width:${Math.max(pos(a.bis)-pos(a.von),0.8)}%"></div><div class="linie"></div></div>`;
+  const zeig = () => { document.getElementById("info").innerHTML =
+      `<b>${a.n}</b><p>${a.t}</p><p>Lebte vor ca. ${fmt(a.von)} bis ${a.bis ? fmt(a.bis) : "heute"}.</p>`; };
+  r.querySelector(".name").addEventListener("click", zeig);
+  r.querySelector(".name").addEventListener("keydown", e => { if (e.key === "Enter") zeig(); });
+  r.querySelector(".balken").addEventListener("click", zeig);
+  a.el = r; leiste.append(r);
+});
+function fmt(ka) { return ka >= 1000 ? (ka/1000).toLocaleString("de-CH") + " Mio. Jahren" : (ka*1000).toLocaleString("de-CH") + " Jahren"; }
+const regler = document.getElementById("zeit");
+function zeichne() {
+  const ka = MAXKA - Number(regler.value);
+  document.getElementById("jetzt").textContent = ka === 0 ? "heute" : "vor " + fmt(ka);
+  const leben = [];
+  A.forEach(a => {
+    const lebt = ka <= a.von && ka >= a.bis;
+    a.el.querySelector(".balken").classList.toggle("lebt", lebt);
+    a.el.querySelector(".linie").style.left = pos(ka) + "%";
+    if (lebt) leben.push(a.n);
+  });
+  document.getElementById("gleichzeitig").textContent = `Gleichzeitig lebende Arten (${leben.length}): ` + (leben.join(", ") || "keine in dieser Liste");
+}
+regler.addEventListener("input", zeichne);
+zeichne();
+</script>
+</body>
+</html>

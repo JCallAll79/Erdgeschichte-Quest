@@ -41,7 +41,17 @@
     async sanduhrEinsetzen(quest) { return pruefe(await sb.rpc("sanduhr_einsetzen", { p_quest: quest })); },
     async bonusVergeben(user, grund, anzahl) { return pruefe(await sb.rpc("bonus_vergeben", { p_user: user, p_grund: grund || null, p_anzahl: anzahl || 1 })); },
     async bonusLoeschen(id) { return pruefe(await sb.rpc("bonus_loeschen", { p_bonus: id })); },
+    // Bilder aus dem geschützten Speicher «bilder» (nur angemeldet), Link gilt 1 Stunde
+    async bildUrl(pfad) { return (await pruefe(await sb.storage.from("bilder").createSignedUrl(pfad, 3600))).signedUrl; },
   };
+
+  // Alle <img data-bild="Ordner/datei.png"> in einem Bereich laden
+  function bilderLaden(bereich) {
+    (bereich || document).querySelectorAll("img[data-bild]:not([src])").forEach(async img => {
+      try { img.src = await DB.bildUrl(img.dataset.bild); }
+      catch (e) { img.replaceWith(Object.assign(document.createElement("span"), { className: "klein", textContent: "(Bild konnte nicht geladen werden)" })); }
+    });
+  }
 
   function meldung(text) {
     const m = document.createElement("div");
@@ -75,5 +85,28 @@
   function speicherLesen(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
   function speicherSchreiben(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  window.APP = { DB, verbunden, esc, zahl, datum, brauche, meldung, punkteVon, besteJeQuest, speicherLesen, speicherSchreiben };
+  // Diagramm einer Messreihe (Zerfalls-Experiment): übrige Atome pro Wurf, optional Erwartungskurve (Halbierung)
+  function messreiheSVG(werte, o = {}) {
+    const N = o.start || 100, zeilen = Math.max(o.zeilen || 7, (werte || []).length);
+    const reihe = [N];
+    for (const v of werte || []) { if (v == null || v === "" || isNaN(v)) break; reihe.push(Number(v)); }
+    const L = 50, R = 405, O = 15, U = 220, maxW = Math.max(7, zeilen);
+    const X = i => (L + (R - L) * i / maxW).toFixed(1), Y = v => (U - (U - O) * Math.max(0, Math.min(N, v)) / N).toFixed(1);
+    const t = (x, y, s, a = "middle", extra = "") => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="10" fill="#2b2418" ${extra}>${s}</text>`;
+    let s = `<svg viewBox="0 0 420 260" role="img" aria-label="Diagramm: übrige Atome pro Wurf" class="messreihe-dia">`;
+    s += `<line x1="${L}" y1="${U}" x2="${R}" y2="${U}" stroke="#2b2418"/><line x1="${L}" y1="${O}" x2="${L}" y2="${U}" stroke="#2b2418"/>`;
+    for (let i = 0; i <= maxW; i++) s += t(X(i), U + 14, i);
+    s += t(R, U + 32, o.jahre ? `Würfe (je ${String(o.jahre).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} Jahre)` : "Würfe", "end");
+    for (const v of [0, N / 2, N]) s += t(L - 5, Number(Y(v)) + 4, v, "end");
+    s += t(12, (O + U) / 2, "übrige Atome (C-14)", "middle", `transform="rotate(-90 12 ${(O + U) / 2})"`);
+    if (o.erwartung) {
+      let d = ""; for (let i = 0; i <= maxW + 1e-9; i += .1) d += (i ? "L" : "M") + X(i) + " " + Y(N * Math.pow(.5, i));
+      s += `<path d="${d}" fill="none" stroke="#3f7fc4" stroke-width="2" stroke-dasharray="5 4"/>`;
+    }
+    s += `<polyline points="${reihe.map((v, i) => X(i) + "," + Y(v)).join(" ")}" fill="none" stroke="#3a3a3a" stroke-width="2.5"/>`;
+    s += reihe.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="3.5" fill="#3a3a3a"/>`).join("");
+    return s + "</svg>";
+  }
+
+  window.APP = { DB, verbunden, esc, zahl, datum, brauche, meldung, punkteVon, besteJeQuest, speicherLesen, speicherSchreiben, messreiheSVG, bilderLaden };
 })();

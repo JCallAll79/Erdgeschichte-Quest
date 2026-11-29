@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Die C14-Uhr</title>
+<style>
+  :root { --bg:#f4efe4; --ink:#2b2418; --card:#fffaf0; --acc:#8c3b2a; --muted:#6b604c; --line:#d8cdb4;
+          --c14:#3a3a3a; --n14:#3f7fc4; --pro:#d9534f; --neu:#9aa0a6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 18px; background:var(--acc); color:#fff; }
+  header h1 { margin:0; font-size:1.25rem; }
+  header p { margin:4px 0 0; font-size:.9rem; opacity:.9; }
+  main { max-width:1000px; margin:auto; padding:16px; display:flex; flex-direction:column; gap:16px; }
+  .karte { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .karte h2 { margin:0 0 8px; font-size:1.15rem; color:var(--acc); }
+  .szene svg { width:100%; height:auto; display:block; border-radius:8px; }
+  .schritte { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 6px; }
+  .schritte button, .knopf { font:inherit; padding:6px 12px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  .schritte button.an { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .schritte button:focus-visible, .knopf:focus-visible { outline:3px solid #ffd970; }
+  .knopf.haupt { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .knopf:disabled { opacity:.5; cursor:default; }
+  .text h3 { margin:6px 0 4px; font-size:1.05rem; }
+  .text p { margin:4px 0; line-height:1.45; }
+  .gleichung { display:inline-block; margin-top:4px; padding:4px 10px; background:#efe6d2; border-radius:6px; font-weight:600; }
+  .legende { font-size:.85rem; color:var(--muted); display:flex; gap:14px; flex-wrap:wrap; margin-top:6px; }
+  .legende i { display:inline-block; width:12px; height:12px; border-radius:50%; vertical-align:-1px; margin-right:4px; }
+  .chrona { font-style:italic; background:#fbf5e6; border-left:4px solid var(--acc); padding:8px 12px; border-radius:4px; margin:0; }
+  .hinweis { color:var(--muted); font-size:.88rem; }
+  .entwurf { font-size:.8rem; color:var(--muted); text-align:center; }
+  .radio { background:#fff4d6; border-left:4px solid #f2b632; padding:8px 12px; border-radius:4px; margin:0 0 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⏳ Die C14-Uhr</h1>
+  <p>Radiokarbon-Labor der Zeitmesser-Gilde · Material zu Quest S04</p>
+</header>
+<main>
+  <p class="chrona">Chrona: «Jedes Lebewesen trägt eine Uhr in sich, die beim Tod zu ticken beginnt. Schau dir zuerst an, wie diese Uhr funktioniert – dann baust du sie in der Quest mit dem Münzbecher nach.»</p>
+
+  <!-- Teil 1: Animation in vier Schritten -->
+  <section class="karte szene" aria-labelledby="t1">
+    <h2 id="t1">Wie tickt die C14-Uhr?</h2>
+    <p class="radio"><b>Was heisst «Radiokarbon»?</b> <b>Radio</b> = radioaktiv: Der Atomkern zerfällt irgendwann und sendet dabei Strahlung aus.
+      <b>Karbon</b> = Kohlenstoff (lateinisch <i>carbo</i> = Kohle). <b>Radiokarbon</b> ist also radioaktiver Kohlenstoff – das ist <b>C-14</b>.
+      Darum heisst die C14-Methode auch <b>Radiokarbon-Methode</b>.</p>
+    <svg id="bild" viewBox="0 0 800 430" role="img" aria-label="Animation zur C14-Methode">
+      <defs>
+        <linearGradient id="himmel" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0b1633"/><stop offset=".45" stop-color="#26457a"/><stop offset="1" stop-color="#9cc3e6"/>
+        </linearGradient>
+        <radialGradient id="glanz" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+        <marker id="pfeil" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2b2418"/></marker>
+      </defs>
+      <rect width="800" height="300" fill="url(#himmel)"/>
+      <g id="sterne" fill="#fff"></g>
+      <line x1="0" y1="34" x2="800" y2="34" stroke="#fff" stroke-opacity=".35" stroke-dasharray="6 6"/>
+      <text x="10" y="24" fill="#fff" fill-opacity=".75" font-size="12">Weltall</text>
+      <text x="10" y="52" fill="#fff" fill-opacity=".75" font-size="12">obere Atmosphäre (ca. 10–15 km Höhe)</text>
+      <rect y="300" width="800" height="130" fill="#7c9c4c"/>
+      <rect y="372" width="800" height="58" fill="#8b6b45"/>
+      <!-- Baum -->
+      <g id="baum">
+        <rect x="160" y="222" width="20" height="82" fill="#6b4a2b"/>
+        <g id="krone" fill="#3f7d3a">
+          <circle cx="170" cy="190" r="50"/><circle cx="133" cy="218" r="32"/><circle cx="207" cy="218" r="32"/>
+        </g>
+      </g>
+      <!-- Reh -->
+      <g id="tier" transform="translate(560 262)">
+        <g id="tierform">
+          <g id="beine">
+          <line x1="-30" y1="10" x2="-34" y2="42" stroke="#7a4a26" stroke-width="5" stroke-linecap="round"/>
+          <line x1="-16" y1="12" x2="-14" y2="42" stroke="#7a4a26" stroke-width="5" stroke-linecap="round"/>
+          <line x1="18" y1="12" x2="16" y2="42" stroke="#7a4a26" stroke-width="5" stroke-linecap="round"/>
+          <line x1="32" y1="10" x2="36" y2="42" stroke="#7a4a26" stroke-width="5" stroke-linecap="round"/>
+          </g>
+          <ellipse cx="0" cy="0" rx="44" ry="19" fill="#a8693a"/>
+          <path d="M30 -8 L44 -34 L56 -30 L42 -2 z" fill="#a8693a"/>
+          <ellipse cx="54" cy="-36" rx="15" ry="9" fill="#a8693a"/>
+          <ellipse cx="46" cy="-47" rx="4" ry="9" fill="#8d5530" transform="rotate(-20 46 -47)"/>
+          <circle cx="58" cy="-38" r="2" fill="#222"/>
+          <ellipse cx="-44" cy="-6" rx="6" ry="4" fill="#f3e6d0"/>
+        </g>
+      </g>
+      <g id="dyn"></g>
+    </svg>
+    <div class="schritte" role="tablist" aria-label="Schritte">
+      <button data-s="0">① Entstehung</button>
+      <button data-s="1">② Aufnahme</button>
+      <button data-s="2">③ Tod und Zerfall</button>
+      <button data-s="3">④ Messung</button>
+      <span style="flex:1"></span>
+      <button id="nochmal">▶ Nochmals</button>
+      <button id="weiter">Weiter →</button>
+    </div>
+    <div class="text" id="text" aria-live="polite"></div>
+    <div class="legende">
+      <span><i style="background:var(--pro)"></i>Proton</span>
+      <span><i style="background:var(--neu)"></i>Neutron</span>
+      <span><i style="background:var(--c14)"></i>C-14 (Kohlenstoff)</span>
+      <span><i style="background:var(--n14)"></i>N-14 (Stickstoff)</span>
+      <span><i style="background:#ffd33d"></i>Elektron</span>
+    </div>
+  </section>
+
+  <p class="entwurf">Erdgeschichte-Quest · Material zu S04 · Das Münz-Experiment und die Fragen findest du in der Quest.</p>
+</main>
+
+<script>
+/* ---------- Hilfen ---------- */
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, a = {}, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let lauf = 0;                                   // Abbruch-Marke: neuer Schritt = alte Animation stoppt
+const ABBRUCH = "abbruch";
+const warte = ms => { const t = lauf; return new Promise((ok, nein) => setTimeout(() => t === lauf ? ok() : nein(ABBRUCH), ruhig ? 0 : ms)); };
+function tween(ms, f) {
+  const t = lauf;
+  return new Promise((ok, nein) => {
+    if (ruhig) { f(1); return ok(); }
+    const t0 = performance.now();
+    (function s(now) {
+      if (t !== lauf) return nein(ABBRUCH);
+      const k = Math.min(1, (now - t0) / ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      f(e); k < 1 ? requestAnimationFrame(s) : ok();
+    })(t0);
+  });
+}
+// Zahlen: 22 920 · 6,25
+const zahl = n => { const [g, k] = String(Math.round(n * 100) / 100).split("."); return g.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (k ? "," + k : ""); };
+// Reh legt sich hin: Beine einklappen, Körper auf den Boden, Farbe verblasst
+function liegen(ms) {
+  const tier = document.getElementById("tier"), form = document.getElementById("tierform"), beine = document.getElementById("beine");
+  const f = e => { tier.setAttribute("transform", `translate(560 ${262 + 30 * e}) rotate(${6 * e})`); beine.setAttribute("opacity", 1 - e); form.setAttribute("opacity", 1 - .5 * e); };
+  if (!ms) { f(1); return Promise.resolve(); }
+  return tween(ms, f);
+}
+const dyn = document.getElementById("dyn");
+
+// Sterne
+(() => { const g = document.getElementById("sterne"); let s = 7; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 50; i++) el("circle", { cx: r() * 800, cy: r() * 120, r: r() * 1.3 + .3, opacity: .4 + r() * .6 }, g); })();
+
+// Atomkern aus Protonen und Neutronen
+function kern(p, n, x, y, r = 6, eltern = dyn) {
+  const g = el("g", { transform: `translate(${x} ${y})` }, eltern);
+  const teile = []; let pp = p, nn = n;   // Protonen und Neutronen abwechselnd mischen
+  while (pp + nn) { if (pp && (teile.length % 2 === 0 || !nn)) { teile.push(true); pp--; } else { teile.push(false); nn--; } }
+  teile.forEach((istP, i) => {
+    const w = i * 2.4, d = r * 1.05 * Math.sqrt(i);
+    el("circle", { cx: Math.cos(w) * d, cy: Math.sin(w) * d, r, fill: istP ? "var(--pro)" : "var(--neu)", stroke: "#0004" }, g);
+  });
+  return g;
+}
+function atom(x, y, txt, farbe, r = 14, eltern = dyn) {
+  const g = el("g", { transform: `translate(${x} ${y})` }, eltern);
+  el("circle", { r, fill: farbe, stroke: "#fff", "stroke-width": 1.5 }, g);
+  el("circle", { r, fill: "url(#glanz)" }, g);
+  const t = el("text", { "text-anchor": "middle", y: r > 11 ? 4 : 3.5, "font-size": r > 11 ? 11 : 9, "font-weight": 700, fill: "#fff" }, g); t.textContent = txt;
+  return g;
+}
+const schild = (x, y, txt, opt = {}) => {
+  const g = el("g", {}, dyn);
+  const t = el("text", { x, y, "font-size": opt.size || 13, fill: opt.farbe || "#fff", "text-anchor": opt.anker || "middle", "font-weight": opt.fett ? 700 : 400 }, g);
+  t.textContent = txt; return t;
+};
+const setze = (g, x, y, extra = "") => g.setAttribute("transform", `translate(${x} ${y}) ${extra}`);
+const misch = (a, b, k) => a + (b - a) * k;
+function zuruecksetzen() {
+  dyn.innerHTML = "";
+  document.getElementById("tier").setAttribute("transform", "translate(560 262)");
+  document.getElementById("tierform").setAttribute("opacity", 1);
+  document.getElementById("beine").setAttribute("opacity", 1);
+  document.getElementById("krone").setAttribute("fill", "#3f7d3a");
+}
+
+/* ---------- Die vier Schritte ---------- */
+const SCHRITTE = [
+  { titel: "① Entstehung: aus Stickstoff wird C-14",
+    text: `<p>Aus dem Weltall prasselt ständig <b>kosmische Strahlung</b> auf die Erde. Hoch in der Atmosphäre erzeugt sie schnelle <b>Neutronen</b>.</p>
+           <p>Trifft ein Neutron einen <b>Stickstoffkern (N-14: 7 Protonen, 7 Neutronen)</b>, bleibt es stecken und schlägt dafür ein Proton heraus.
+           Übrig bleibt ein Kern mit 6 Protonen und 8 Neutronen: <b>Kohlenstoff-14</b>.</p>
+           <span class="gleichung">N-14 + Neutron → C-14 + Proton</span>`,
+    async spiel() {
+      const x = 430, y = 92;
+      let k = kern(7, 7, x, y);
+      const lab = schild(x, y + 44, "N-14 · Stickstoff (7 Protonen, 7 Neutronen)");
+      const strahl = el("line", { x1: 40, y1: -10, x2: 300, y2: 70, stroke: "#ffe066", "stroke-width": 3, "stroke-dasharray": 280, "stroke-dashoffset": 280 }, dyn);
+      schild(330, 22, "kosmische Strahlung", { farbe: "#ffe066", size: 12, anker: "start" });
+      await warte(600);
+      await tween(900, e => strahl.setAttribute("stroke-dashoffset", 280 * (1 - e)));
+      const blitz = el("circle", { cx: 300, cy: 70, r: 2, fill: "#fff6b0" }, dyn);
+      await tween(400, e => { blitz.setAttribute("r", 4 + 18 * e); blitz.setAttribute("opacity", 1 - e); });
+      const n = el("circle", { cx: 300, cy: 70, r: 6, fill: "var(--neu)", stroke: "#0004" }, dyn);
+      const nl = schild(300, 58, "Neutron", { size: 11 });
+      await tween(1200, e => { n.setAttribute("cx", misch(300, x - 16, e)); n.setAttribute("cy", misch(70, y, e)); nl.setAttribute("x", misch(300, x - 16, e)); nl.setAttribute("y", misch(58, y - 12, e)); });
+      n.remove(); nl.remove();
+      const ring = el("circle", { cx: x, cy: y, r: 20, fill: "none", stroke: "#fff", "stroke-width": 2 }, dyn);
+      await tween(350, e => { ring.setAttribute("r", 20 + 25 * e); ring.setAttribute("opacity", 1 - e); });
+      k.remove(); k = kern(6, 8, x, y);
+      const p = el("circle", { cx: x + 10, cy: y, r: 6, fill: "var(--pro)", stroke: "#0004" }, dyn);
+      const pl = schild(x + 10, y - 12, "Proton", { size: 11 });
+      await tween(1100, e => { p.setAttribute("cx", misch(x + 10, 600, e)); p.setAttribute("cy", misch(y, 40, e)); pl.setAttribute("x", misch(x + 10, 600, e)); pl.setAttribute("y", misch(y - 12, 28, e)); });
+      lab.textContent = "C-14 · Kohlenstoff (6 Protonen, 8 Neutronen)";
+      lab.setAttribute("font-weight", 700);
+      await warte(400);
+      schild(400, 205, "N-14 + Neutron  →  C-14 + Proton", { size: 18, fett: true });
+    } },
+  { titel: "② Aufnahme: C-14 wandert in alle Lebewesen",
+    text: `<p>Das neue C-14 verbindet sich mit Sauerstoff zu <b>Kohlendioxid (CO₂)</b> und mischt sich in die Luft.
+           <b>Pflanzen</b> nehmen das CO₂ bei der <b>Fotosynthese</b> auf, <b>Tiere und Menschen</b> über die <b>Nahrung</b>.</p>
+           <p>Solange ein Lebewesen lebt, tauscht es ständig Kohlenstoff mit der Umwelt aus. Darum hat es immer denselben Anteil C-14 wie die Luft:
+           etwa <b>1 C-14-Atom auf 1 Billion</b> normale C-12-Atome.</p>`,
+    async spiel() {
+      const x = 430, y = 92;
+      const c = atom(x, y, "C-14", "var(--c14)", 15);
+      const o1 = atom(x - 90, y + 10, "O", "var(--pro)", 11), o2 = atom(x + 90, y + 10, "O", "var(--pro)", 11);
+      await warte(500);
+      await tween(900, e => { setze(o1, misch(x - 90, x - 25, e), misch(y + 10, y, e)); setze(o2, misch(x + 90, x + 25, e), misch(y + 10, y, e)); });
+      const mol = el("g", {}, dyn); [o1, c, o2].forEach(a => mol.appendChild(a));
+      const ml = schild(x, y + 34, "CO₂ mit C-14", { fett: true });
+      await warte(500);
+      // Flug zur Baumkrone (Bogen)
+      await tween(1800, e => {
+        const bx = misch(misch(x, 330, e), misch(330, 175, e), e), by = misch(misch(y, 60, e), misch(60, 185, e), e);
+        mol.setAttribute("transform", `translate(${bx - x} ${by - y}) scale(${1 - .45 * e})`); mol.setAttribute("transform-origin", `${x} ${y}`);
+        ml.setAttribute("x", bx); ml.setAttribute("y", by + 30 - 16 * e);
+      });
+      ml.remove(); mol.remove();
+      const krone = document.getElementById("krone");
+      schild(170, 128, "Fotosynthese", { fett: true });
+      await tween(500, e => krone.setAttribute("fill", e < .5 ? "#6fbf5a" : "#3f7d3a"));
+      await warte(300);
+      // Blatt zum Reh
+      const blatt = el("ellipse", { cx: 205, cy: 222, rx: 7, ry: 4, fill: "#6fbf5a", stroke: "#2d5a26" }, dyn);
+      await tween(1500, e => { blatt.setAttribute("cx", misch(205, 612, e)); blatt.setAttribute("cy", misch(222, 226, e) - Math.sin(e * Math.PI) * 50); });
+      blatt.remove();
+      schild(610, 190, "Nahrung", { fett: true });
+      await warte(400);
+      for (const [bx, by] of [[170, 345], [575, 345]]) {
+        const g = el("g", {}, dyn);
+        el("rect", { x: bx - 100, y: by - 15, width: 200, height: 40, rx: 8, fill: "#fffaf0", stroke: "#2b2418", "stroke-opacity": .3 }, g);
+        const t1 = el("text", { x: bx, y: by + 1, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#2b2418" }, g); t1.textContent = "1 C-14 : 1 Billion C-12";
+        const t2 = el("text", { x: bx, y: by + 17, "text-anchor": "middle", "font-size": 11, fill: "#6b604c" }, g); t2.textContent = "bleibt gleich, solange es lebt";
+        await tween(500, e => g.setAttribute("opacity", e));
+      }
+    } },
+  { titel: "③ Tod und Zerfall: die Uhr beginnt zu ticken",
+    text: `<p>Stirbt das Lebewesen, nimmt es <b>kein neues C-14 mehr auf</b>. Das vorhandene C-14 zerfällt nun langsam wieder zu <b>Stickstoff-14</b>:
+           Im Kern verwandelt sich ein Neutron in ein Proton, dabei fliegt ein <b>Elektron</b> davon.</p>
+           <p>Welches Atom wann zerfällt, ist Zufall. Aber nach <b>5730 Jahren</b> ist immer etwa die <b>Hälfte</b> zerfallen – das ist die <b>Halbwertszeit</b>.
+           Nach weiteren 5730 Jahren wieder die Hälfte vom Rest, und so weiter.</p>
+           <span class="gleichung">C-14 → N-14 + Elektron</span>`,
+    async spiel() {
+      schild(575, 205, "Das Reh stirbt.", { fett: true });
+      await liegen(1200);
+      const pf = el("line", { x1: 225, y1: 240, x2: 495, y2: 250, stroke: "#2b2418", "stroke-width": 2.5, "stroke-dasharray": "8 6", "marker-end": "url(#pfeil)" }, dyn);
+      const kreuz = schild(360, 258, "✖", { farbe: "#c0392b", size: 34, fett: true });
+      schild(360, 228, "keine Aufnahme mehr", { farbe: "#2b2418", size: 12, fett: true });
+      await warte(500);
+      // Lupe: Blick in die Knochenprobe
+      const kx = 520, ky = 14, kw = 266, kh = 196;
+      el("rect", { x: kx, y: ky, width: kw, height: kh, rx: 10, fill: "#fffaf0", stroke: "#2b2418", "stroke-opacity": .4 }, dyn);
+      const tt = el("text", { x: kx + 12, y: ky + 20, "font-size": 12, "font-weight": 700, fill: "#2b2418" }, dyn); tt.textContent = "🔍 Blick in den Knochen";
+      const jahr = el("text", { x: kx + kw - 12, y: ky + 20, "text-anchor": "end", "font-size": 13, "font-weight": 700, fill: "#8c3b2a" }, dyn); jahr.textContent = "0 Jahre";
+      const atome = [];
+      for (let i = 0; i < 16; i++) {
+        const ax = kx + 40 + (i % 8) * 27, ay = ky + 58 + Math.floor(i / 8) * 36;
+        atome.push({ g: atom(ax, ay, "C", "var(--c14)", 11), x: ax, y: ay, da: true });
+      }
+      const bar = el("rect", { x: kx + 14, y: ky + 140, width: kw - 28, height: 14, rx: 4, fill: "var(--c14)" }, dyn);
+      el("rect", { x: kx + 14, y: ky + 140, width: kw - 28, height: 14, rx: 4, fill: "none", stroke: "#2b2418", "stroke-opacity": .4 }, dyn);
+      const st = el("text", { x: kx + 14, y: ky + 178, "font-size": 12, fill: "#2b2418" }, dyn); st.textContent = "C-14: 16 von 16 (100 %)";
+      await warte(700);
+      let rest = 16, s = 3;
+      const zufall = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+      for (let hw = 1; hw <= 4; hw++) {
+        await tween(1300, e => jahr.textContent = zahl(Math.round(((hw - 1) + e) * 5730)) + " Jahre");
+        const noch = atome.filter(a => a.da), weg = noch.map(a => [zufall(), a]).sort((a, b) => a[0] - b[0]).slice(0, noch.length / 2).map(v => v[1]);
+        for (const a of weg) {
+          a.da = false;
+          const kreis = a.g.querySelector("circle"), txt = a.g.querySelector("text");
+          kreis.setAttribute("fill", "var(--n14)"); txt.textContent = "N";
+          const elek = el("circle", { cx: a.x, cy: a.y, r: 3.5, fill: "#ffd33d", stroke: "#a07a00" }, dyn);
+          const w = zufall() * Math.PI * 2;
+          tween(700, e => { elek.setAttribute("cx", a.x + Math.cos(w) * 40 * e); elek.setAttribute("cy", a.y + Math.sin(w) * 40 * e); elek.setAttribute("opacity", 1 - e); }).then(() => elek.remove(), () => {});
+          await warte(140);
+        }
+        rest /= 2;
+        bar.setAttribute("width", (kw - 28) * rest / 16);
+        st.textContent = `C-14: ${rest} von 16 (${zahl(100 * rest / 16)} %) · ${hw} Halbwertszeit${hw > 1 ? "en" : ""}`;
+        await warte(700);
+      }
+    } },
+  { titel: "④ Messung: aus dem Rest wird das Alter",
+    text: `<p>Im Labor wird gemessen, wie viel C-14 im Fundstück noch übrig ist – im Vergleich zu einem lebenden Lebewesen.
+           Ist noch die <b>Hälfte</b> da, ist eine Halbwertszeit vergangen: Das Stück ist rund <b>5730 Jahre</b> alt.</p>
+           <p>Nach etwa <b>50 000 Jahren</b> ist so wenig C-14 übrig, dass man es nicht mehr messen kann. Dort endet die C14-Uhr.
+           Und weil nur Lebewesen C-14 aufnehmen, funktioniert sie nur bei <b>Holz, Knochen, Holzkohle, Stoff oder Samen</b> – nicht bei Gestein.</p>`,
+    async spiel() {
+      await liegen(0);
+      const lx = 40, ly = 16, lw = 720, lh = 270;
+      el("rect", { x: lx, y: ly, width: lw, height: lh, rx: 12, fill: "#fffaf0", stroke: "#2b2418", "stroke-opacity": .35 }, dyn);
+      const t = el("text", { x: lx + 16, y: ly + 24, "font-size": 14, "font-weight": 700, fill: "#8c3b2a" }, dyn); t.textContent = "🔬 Radiokarbon-Labor";
+      // Messgerät
+      el("rect", { x: lx + 30, y: ly + 70, width: 190, height: 120, rx: 10, fill: "#55606b" }, dyn);
+      el("rect", { x: lx + 48, y: ly + 86, width: 154, height: 50, rx: 4, fill: "#0e2a1a" }, dyn);
+      const anz = el("text", { x: lx + 125, y: ly + 118, "text-anchor": "middle", "font-size": 18, "font-family": "Consolas, monospace", fill: "#6dff9a" }, dyn); anz.textContent = "-- %";
+      const unt = el("text", { x: lx + 125, y: ly + 175, "text-anchor": "middle", "font-size": 11, fill: "#fff" }, dyn); unt.textContent = "C-14-Anteil (lebend = 100 %)";
+      const probe = el("rect", { x: lx + 100, y: ly + 230, width: 50, height: 22, rx: 6, fill: "#2a2522" }, dyn);
+      const pl = el("text", { x: lx + 125, y: ly + 264, "text-anchor": "middle", "font-size": 11, fill: "#2b2418" }, dyn); pl.textContent = "Probe: Knochen";
+      await warte(500);
+      await tween(900, e => probe.setAttribute("y", misch(ly + 230, ly + 150, e)));
+      probe.setAttribute("opacity", 0); pl.textContent = "";
+      await tween(1500, e => anz.textContent = zahl(Math.round(100 - 50 * e)) + " %");
+      // Diagramm
+      const dx = lx + 270, dy = ly + 40, dw = 420, dh = 190, max = 60000;
+      const X = j => dx + dw * j / max, Y = p => dy + dh * (1 - p / 100);
+      el("rect", { x: X(50000), y: dy, width: X(max) - X(50000), height: dh, fill: "#ddd", opacity: .7 }, dyn);
+      const zg = el("text", { x: X(55000), y: dy + 18, "text-anchor": "middle", "font-size": 10, fill: "#555" }, dyn); zg.textContent = "zu wenig";
+      el("line", { x1: dx, y1: dy + dh, x2: dx + dw, y2: dy + dh, stroke: "#2b2418" }, dyn);
+      el("line", { x1: dx, y1: dy, x2: dx, y2: dy + dh, stroke: "#2b2418" }, dyn);
+      for (const j of [0, 10000, 20000, 30000, 40000, 50000, 60000]) { const tx = el("text", { x: X(j), y: dy + dh + 14, "text-anchor": "middle", "font-size": 10, fill: "#2b2418" }, dyn); tx.textContent = zahl(j); }
+      const ax = el("text", { x: dx + dw, y: dy + dh + 28, "text-anchor": "end", "font-size": 10, fill: "#2b2418" }, dyn); ax.textContent = "Jahre seit dem Tod";
+      for (const p of [0, 50, 100]) { const tx = el("text", { x: dx - 5, y: Y(p) + 4, "text-anchor": "end", "font-size": 10, fill: "#2b2418" }, dyn); tx.textContent = p + " %"; }
+      let d = ""; for (let j = 0; j <= max; j += 500) d += (j ? "L" : "M") + X(j).toFixed(1) + " " + Y(100 * Math.pow(.5, j / 5730)).toFixed(1);
+      const kurve = el("path", { d, fill: "none", stroke: "var(--c14)", "stroke-width": 2.5 }, dyn);
+      const len = kurve.getTotalLength(); kurve.setAttribute("stroke-dasharray", len); kurve.setAttribute("stroke-dashoffset", len);
+      await tween(1600, e => kurve.setAttribute("stroke-dashoffset", len * (1 - e)));
+      // Ablesen bei 50 %
+      const h = el("line", { x1: dx, y1: Y(50), x2: dx, y2: Y(50), stroke: "#8c3b2a", "stroke-width": 1.5, "stroke-dasharray": "4 3" }, dyn);
+      await tween(700, e => h.setAttribute("x2", misch(dx, X(5730), e)));
+      const v = el("line", { x1: X(5730), y1: Y(50), x2: X(5730), y2: Y(50), stroke: "#8c3b2a", "stroke-width": 1.5, "stroke-dasharray": "4 3" }, dyn);
+      await tween(600, e => v.setAttribute("y2", misch(Y(50), dy + dh, e)));
+      el("circle", { cx: X(5730), cy: Y(50), r: 5, fill: "#8c3b2a" }, dyn);
+      const erg = el("text", { x: X(5730) + 10, y: Y(50) - 8, "font-size": 13, "font-weight": 700, fill: "#8c3b2a" }, dyn); erg.textContent = "50 % → 1 Halbwertszeit → ca. 5730 Jahre alt";
+    } },
+];
+
+let aktiv = 0;
+async function zeige(i) {
+  lauf++; aktiv = i; zuruecksetzen();
+  document.querySelectorAll(".schritte [data-s]").forEach(b => { b.classList.toggle("an", +b.dataset.s === i); b.setAttribute("aria-selected", +b.dataset.s === i); });
+  document.getElementById("text").innerHTML = `<h3>${SCHRITTE[i].titel}</h3>${SCHRITTE[i].text}`;
+  document.getElementById("weiter").disabled = i === SCHRITTE.length - 1;
+  try { await SCHRITTE[i].spiel(); } catch (e) { if (e !== ABBRUCH) console.error(e); }
+}
+document.querySelectorAll(".schritte [data-s]").forEach(b => b.onclick = () => zeige(+b.dataset.s));
+document.getElementById("nochmal").onclick = () => zeige(aktiv);
+document.getElementById("weiter").onclick = () => zeige(Math.min(aktiv + 1, SCHRITTE.length - 1));
+zeige(0);
+
+</script>
+</body>
+</html>

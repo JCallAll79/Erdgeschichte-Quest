@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dendro-Labor</title>
+<style>
+:root{--bg:#faf7f1;--card:#fff;--ink:#2b2520;--muted:#6b625a;--line:#e3dccf;--accent:#1f6fb2;--chron:#7a1f1f;--ok:#2e7d32;--warn:#a85d00}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:.2em 0 .1em}
+h2{font-size:1.1rem;margin:0 0 .3em}
+.lead{color:var(--muted);margin:0 0 .5em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:14px 0}
+.hint{color:var(--muted);font-size:.93rem;margin:.1em 0 .7em}
+button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.sel{outline:2px solid var(--accent);font-weight:600}
+.beams{display:flex;flex-wrap:wrap;gap:8px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+svg{width:100%;height:auto;display:block}
+#section,#cross{touch-action:none;cursor:crosshair}
+#cross{cursor:grab}
+.row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.row>div{flex:1 1 260px}
+table{border-collapse:collapse;font-size:.95rem}
+th,td{border:1px solid var(--line);padding:3px 8px;text-align:center}
+th{background:#f4efe6}
+input[type=number]{width:70px;font:inherit;padding:2px 4px;text-align:center}
+input[type=range]{width:100%}
+.msg{font-size:.92rem;margin:.4em 0}
+.msg.warn{color:var(--warn)}
+.msg.ok{color:var(--ok)}
+.readout{font-weight:600}
+.step{display:inline-block;background:var(--accent);color:#fff;border-radius:50%;width:1.6em;height:1.6em;text-align:center;line-height:1.6em;margin-right:.3em;font-size:.9rem}
+@media print{button,.tools,input[type=range]{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Dendro-Labor</h1>
+  <p class="lead">Miss die Jahrringe von vier Holzbalken aus einem alten Stall und datiere sie mit der Jahrringchronologie Oberbayern (fiktives Beispiel, 965–930 v.&nbsp;Chr.).</p>
+
+  <div class="card">
+    <h2>Balken wählen</h2>
+    <div class="beams" id="beams"></div>
+    <p class="hint">Balken 1 ist das Beispiel. Probiere es zuerst selbst; mit «Lösung des Beispiels zeigen» kannst du dich kontrollieren.</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">1</span>Messen</h2>
+    <p class="hint">Klicke entlang der braunen Messlinie auf jede <b>Jahrringgrenze</b>, von innen (Mark) nach aussen. Die Grenze ist die dunkle Linie am Ende des Spätholzes. Das Labor misst den Abstand und trägt die Breiten in die Tabelle ein. Der äusserste Ring liegt direkt unter der Rinde (Waldkante) und ist das Fälljahr.</p>
+    <svg id="section" aria-label="Querschnitt des Balkens mit Messlinie"></svg>
+    <div class="tools">
+      <button id="undo">Letzte Markierung löschen</button>
+      <button id="clear">Alle Markierungen löschen</button>
+      <button id="example" hidden>Lösung des Beispiels zeigen</button>
+    </div>
+    <p class="msg" id="measureMsg"></p>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">2</span>Werte und Diagramm</h2>
+    <p class="hint">Kontrolliere die Werte. Du kannst sie auch von Hand eintragen oder korrigieren (in mm, auf 0.5 mm genau).</p>
+    <div class="row">
+      <div><table id="table"></table></div>
+      <div><svg id="mini" aria-label="Liniendiagramm der Jahrringbreiten"></svg></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">3</span>Kreuzdatieren</h2>
+    <p class="hint">Ziehe deine blaue Kurve mit der Maus (oder dem Regler) entlang der Chronologie, bis das Muster aus breiten und schmalen Ringen übereinstimmt. Passt sie nirgends, ist der Balken mit dieser Chronologie nicht datierbar.</p>
+    <svg id="cross" aria-label="Jahrringchronologie mit verschiebbarer Balkenkurve"></svg>
+    <input type="range" id="shift" min="0" max="27" value="0" aria-label="Balkenkurve verschieben">
+    <p class="readout" id="crossReadout"></p>
+    <div class="tools">
+      <button class="primary" id="takePos">Diese Position übernehmen</button>
+      <button id="notDatable">Nicht datierbar</button>
+    </div>
+    <p class="msg" id="resultMsg"></p>
+  </div>
+
+  <div class="card">
+    <h2>Mein Ergebnis für Moodle</h2>
+    <p class="hint">Diese Werte trägst du im Moodle-Test «S05 Dendrochronologie» ein. Jahre ohne «v. Chr.» eingeben.</p>
+    <table id="summary"></table>
+    <div class="tools"><button id="resetAll">Alles zurücksetzen</button></div>
+  </div>
+</main>
+
+<script>
+const START_YEAR = 965;
+const CHRON = [4,4,2,6,4,2,4,6,4,2,2,2,4,2,6,4,2,6,6,4,6,2,4,4,2,2,6,4,2,6,4,2,2,2,4,2];
+const BEAMS = [
+  {name:'Balken 1', sub:'Beispiel', w:[4,6,2,4,4,2,2,6,4], example:19},
+  {name:'Balken 2', w:[6,4,2,4,6,4,2,2]},
+  {name:'Balken 3', w:[6,6,4,6,2,4]},
+  {name:'Balken 4', w:[4,2,6,6,2,4,6,2,4]}
+];
+const LET = 'abcdefghi';
+const KEY = 'dendrolabor_v1';
+const NS = 'http://www.w3.org/2000/svg';
+
+function fresh(){ return BEAMS.map(b => ({marks:[], widths:Array(b.w.length).fill(null), shift:0, result:null})); }
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if(Array.isArray(s) && s.length === BEAMS.length && s.every((x,i)=>x && Array.isArray(x.widths) && x.widths.length===BEAMS[i].w.length)) return s;
+  }catch(e){}
+  return null;
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+
+let state = load() || fresh();
+let cur = 0;
+
+function el(tag, attrs, parent){
+  const e = document.createElementNS(NS, tag);
+  for(const k in attrs) e.setAttribute(k, attrs[k]);
+  if(parent) parent.appendChild(e);
+  return e;
+}
+function txt(x, y, s, attrs, parent){
+  const t = el('text', Object.assign({x, y}, attrs||{}), parent);
+  t.textContent = s;
+  return t;
+}
+function svgPoint(svg, evt){
+  const p = svg.createSVGPoint(); p.x = evt.clientX; p.y = evt.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+const round05 = v => Math.round(v*2)/2;
+const complete = st => st.widths.every(v => typeof v === 'number' && !isNaN(v));
+const yearOf = i => START_YEAR - i;
+
+/* ---------- Balkenwahl ---------- */
+function drawBeams(){
+  const box = document.getElementById('beams'); box.innerHTML = '';
+  BEAMS.forEach((b,i) => {
+    const st = state[i];
+    const mark = st.result ? ' ✓' : (complete(st) ? ' ·' : '');
+    const btn = document.createElement('button');
+    btn.textContent = b.name + (b.sub ? ' ('+b.sub+')' : '') + mark;
+    if(i === cur) btn.className = 'sel';
+    btn.onclick = () => { cur = i; drawAll(); };
+    box.appendChild(btn);
+  });
+  document.getElementById('example').hidden = cur !== 0;
+}
+
+/* ---------- 1 Querschnitt ---------- */
+const SCALE = 9, CX = 36, CY = 130, VW = 460, VH = 260;
+function drawSection(){
+  const svg = document.getElementById('section'); svg.innerHTML = '';
+  svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
+  const b = BEAMS[cur], st = state[cur];
+  const defs = el('defs', {}, svg);
+  const cp = el('clipPath', {id:'cut'}, defs);
+  el('rect', {x:0, y:10, width:VW, height:VH-20, rx:4}, cp);
+  const rg = el('radialGradient', {id:'wood', cx:CX, cy:CY, r:380, gradientUnits:'userSpaceOnUse'}, defs);
+  el('stop', {offset:'0', 'stop-color':'#f3d29c'}, rg);
+  el('stop', {offset:'1', 'stop-color':'#f8e8c2'}, rg);
+
+  const g = el('g', {'clip-path':'url(#cut)'}, svg);
+  el('rect', {x:0, y:10, width:VW, height:VH-20, fill:'url(#wood)'}, g);
+  let r = 0; const radii = b.w.map(w => (r += w));
+  const R = r * SCALE;
+  radii.forEach((rm, i) => {
+    const rp = rm * SCALE, lw = Math.max(3, b.w[i]*SCALE*0.28);
+    el('circle', {cx:CX, cy:CY, r:rp-lw/2, fill:'none', stroke:'#b9834a', 'stroke-opacity':0.55, 'stroke-width':lw}, g);
+    el('circle', {cx:CX, cy:CY, r:rp, fill:'none', stroke:'#5b3a1a', 'stroke-width':1.3}, g);
+  });
+  el('circle', {cx:CX, cy:CY, r:R+6, fill:'none', stroke:'#6b4a2e', 'stroke-width':11}, g);
+  el('circle', {cx:CX, cy:CY, r:R+12+300, fill:'none', stroke:'#ece8e1', 'stroke-width':600}, g);
+  el('circle', {cx:CX, cy:CY, r:3, fill:'#5b3a1a'}, g);
+  el('rect', {x:0, y:10, width:VW, height:VH-20, rx:4, fill:'none', stroke:'#c9bfae'}, svg);
+
+  // Messlinie und Buchstaben
+  el('line', {x1:CX, y1:CY, x2:CX+R+14, y2:CY, stroke:'#a0522d', 'stroke-width':3, 'stroke-opacity':0.85}, svg);
+  let prev = 0;
+  radii.forEach((rm, i) => {
+    txt(CX + (prev+rm)/2*SCALE, CY-7, LET[i], {'text-anchor':'middle', 'font-size':13, fill:'#7a3e12', 'font-weight':600}, svg);
+    prev = rm;
+  });
+
+  // Lineal
+  const L = Math.ceil(r) + 3, ry = CY + 16;
+  el('rect', {x:CX-6, y:ry, width:L*SCALE+12, height:26, fill:'#fff', 'fill-opacity':0.88, stroke:'#9b9184', rx:2}, svg);
+  for(let mm=0; mm<=L; mm++){
+    const x = CX + mm*SCALE, h = mm%5===0 ? 10 : 5;
+    el('line', {x1:x, y1:ry, x2:x, y2:ry+h, stroke:'#333', 'stroke-width':mm%5===0?1.2:0.7}, svg);
+    if(mm%5===0) txt(x, ry+22, String(mm), {'text-anchor':'middle', 'font-size':9, fill:'#333'}, svg);
+  }
+  txt(CX+L*SCALE+10, ry+22, 'mm', {'font-size':9, fill:'#333'}, svg);
+
+  // Markierungen
+  st.marks.forEach((m, i) => {
+    const x = CX + m*SCALE;
+    el('line', {x1:x, y1:CY-18, x2:x, y2:ry+12, stroke:'#d32f2f', 'stroke-width':1.6}, svg);
+    el('circle', {cx:x, cy:CY, r:2.6, fill:'#d32f2f'}, svg);
+  });
+
+  // Fadenkreuz
+  const hair = el('line', {x1:0, y1:14, x2:0, y2:VH-14, stroke:'#1f6fb2', 'stroke-width':1, 'stroke-dasharray':'3 2', visibility:'hidden'}, svg);
+  const ro = txt(0, 26, '', {'font-size':12, fill:'#1f6fb2', 'font-weight':600, visibility:'hidden'}, svg);
+  const maxMm = r + 2;
+  const toMm = evt => (svgPoint(svg, evt).x - CX) / SCALE;
+  svg.onpointermove = evt => {
+    const mm = toMm(evt);
+    if(mm < 0 || mm > maxMm){ hair.setAttribute('visibility','hidden'); ro.setAttribute('visibility','hidden'); return; }
+    const x = CX + mm*SCALE;
+    hair.setAttribute('x1', x); hair.setAttribute('x2', x); hair.setAttribute('visibility','visible');
+    ro.setAttribute('x', Math.min(x+5, VW-60)); ro.textContent = mm.toFixed(1)+' mm'; ro.setAttribute('visibility','visible');
+  };
+  svg.onpointerleave = () => { hair.setAttribute('visibility','hidden'); ro.setAttribute('visibility','hidden'); };
+  svg.onpointerdown = evt => {
+    const mm = Math.round(toMm(evt)*10)/10;
+    if(mm <= 0.3 || mm > maxMm) return;
+    if(st.marks.some(m => Math.abs(m-mm) < 0.4)) return;
+    st.marks.push(mm); st.marks.sort((a,b)=>a-b);
+    widthsFromMarks(); save(); drawAll();
+  };
+
+  const msg = document.getElementById('measureMsg');
+  const n = b.w.length;
+  if(st.marks.length > n){ msg.className = 'msg warn'; msg.textContent = `Du hast ${st.marks.length} Grenzen markiert, der Balken hat aber nur ${n} Jahrringe (a–${LET[n-1]}). Lösche überzählige Markierungen.`; }
+  else if(st.marks.length === n){ msg.className = 'msg ok'; msg.textContent = `Alle ${n} Jahrringgrenzen markiert.`; }
+  else { msg.className = 'msg'; msg.textContent = `${st.marks.length} von ${n} Jahrringgrenzen markiert.`; }
+}
+function widthsFromMarks(){
+  const st = state[cur], n = BEAMS[cur].w.length;
+  st.widths = Array(n).fill(null);
+  let prev = 0;
+  st.marks.slice(0, n).forEach((m, i) => { st.widths[i] = round05(m - prev); prev = m; });
+}
+
+/* ---------- 2 Tabelle + Diagramm ---------- */
+function drawTable(){
+  const t = document.getElementById('table'), st = state[cur];
+  t.innerHTML = '<tr><th>Jahrring</th><th>Breite (mm)</th></tr>';
+  st.widths.forEach((v, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${LET[i]}</td><td><input type="number" min="0" max="10" step="0.5" value="${v ?? ''}" aria-label="Breite Jahrring ${LET[i]}"></td>`;
+    tr.querySelector('input').oninput = e => {
+      const val = parseFloat(e.target.value);
+      st.widths[i] = isNaN(val) ? null : val;
+      save(); drawMini(); drawCross(); drawSummary(); drawBeams();
+    };
+    t.appendChild(tr);
+  });
+}
+function drawMini(){
+  const svg = document.getElementById('mini'); svg.innerHTML = '';
+  const W = 320, H = 200, X0 = 34, X1 = 304, Y0 = 16, Y1 = 166;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const st = state[cur], n = st.widths.length;
+  const xs = i => X0 + (n===1 ? 0 : i*(X1-X0)/(n-1));
+  const ys = v => Y1 - (v/8)*(Y1-Y0);
+  for(let v=0; v<=8; v+=2){
+    el('line', {x1:X0, y1:ys(v), x2:X1, y2:ys(v), stroke:'#eee'}, svg);
+    txt(X0-8, ys(v)+4, String(v), {'text-anchor':'end', 'font-size':11, fill:'#555'}, svg);
+  }
+  txt(4, 12, 'mm', {'font-size':11, fill:'#555'}, svg);
+  el('line', {x1:X0, y1:Y0, x2:X0, y2:Y1, stroke:'#333'}, svg);
+  el('line', {x1:X0, y1:Y1, x2:X1, y2:Y1, stroke:'#333'}, svg);
+  for(let i=0; i<n; i++) txt(xs(i), Y1+16, LET[i], {'text-anchor':'middle', 'font-size':12, fill:'#333', 'font-weight':600}, svg);
+  txt(X1, Y1+32, 'Jahrring', {'text-anchor':'end', 'font-size':11, fill:'#555'}, svg);
+  drawSeries(svg, st.widths.map((v,i)=>[xs(i), v==null?null:ys(Math.min(v,8))]), '#1f6fb2');
+}
+function drawSeries(svg, pts, color){
+  let seg = [];
+  const flush = () => { if(seg.length>1) el('polyline', {points:seg.map(p=>p.join(',')).join(' '), fill:'none', stroke:color, 'stroke-width':3, 'stroke-linejoin':'round'}, svg); seg = []; };
+  pts.forEach(p => { if(p[1]==null) flush(); else seg.push(p); });
+  flush();
+  pts.forEach(p => { if(p[1]!=null) el('circle', {cx:p[0], cy:p[1], r:3.5, fill:color}, svg); });
+}
+
+/* ---------- 3 Kreuzdatierung ---------- */
+const CW = 760, CH = 270, CX0 = 44, CX1 = 744, CY0 = 18, CY1 = 196;
+const XS = (CX1-CX0)/(CHRON.length-1);
+const cx = i => CX0 + i*XS;
+const cy = v => CY1 - (v/8)*(CY1-CY0);
+let drag = null;
+function drawCross(){
+  const svg = document.getElementById('cross'); svg.innerHTML = '';
+  svg.setAttribute('viewBox', `0 0 ${CW} ${CH}`);
+  const b = BEAMS[cur], st = state[cur], n = b.w.length, maxShift = CHRON.length - n;
+  st.shift = Math.max(0, Math.min(maxShift, st.shift||0));
+  const ok = complete(st);
+
+  if(ok){
+    el('rect', {x:cx(st.shift)-XS/2, y:CY0-6, width:(n-1)*XS+XS, height:CY1-CY0+6, fill:'#1f6fb2', 'fill-opacity':0.12}, svg);
+  }
+  for(let v=0; v<=8; v+=2){
+    el('line', {x1:CX0, y1:cy(v), x2:CX1, y2:cy(v), stroke:'#eee'}, svg);
+    txt(CX0-10, cy(v)+4, String(v), {'text-anchor':'end', 'font-size':11, fill:'#555'}, svg);
+  }
+  txt(6, 12, 'mm', {'font-size':11, fill:'#555'}, svg);
+  el('line', {x1:CX0, y1:CY0, x2:CX0, y2:CY1, stroke:'#333'}, svg);
+  el('line', {x1:CX0, y1:CY1, x2:CX1, y2:CY1, stroke:'#333'}, svg);
+  CHRON.forEach((v,i) => {
+    const x = cx(i), y = CY1+12;
+    el('line', {x1:x, y1:CY1, x2:x, y2:CY1+4, stroke:'#333'}, svg);
+    txt(x, y+8, String(yearOf(i)), {'text-anchor':'end', 'font-size':10, fill:'#333', transform:`rotate(-55 ${x} ${y})`}, svg);
+  });
+  txt(CX1, CH-4, 'Jahr v. Chr.', {'text-anchor':'end', 'font-size':11, fill:'#555'}, svg);
+  el('polyline', {points:CHRON.map((v,i)=>cx(i)+','+cy(v)).join(' '), fill:'none', stroke:'#7a1f1f', 'stroke-width':3, 'stroke-linejoin':'round'}, svg);
+
+  const range = document.getElementById('shift');
+  range.max = maxShift; range.value = st.shift; range.disabled = !ok;
+  const ro = document.getElementById('crossReadout');
+  document.getElementById('takePos').disabled = !ok;
+
+  if(!ok){
+    txt((CX0+CX1)/2, CY0+20, 'Zuerst alle Jahrringbreiten messen (Schritt 1).', {'text-anchor':'middle', 'font-size':14, fill:'#a85d00'}, svg);
+    ro.textContent = '';
+  } else {
+    drawSeries(svg, st.widths.map((v,i)=>[cx(st.shift+i), cy(Math.min(v,8))]), '#1f6fb2');
+    ro.textContent = `Position: innerster Ring (a) ${yearOf(st.shift)} v. Chr. – äusserster Ring (${LET[n-1]}) ${yearOf(st.shift+n-1)} v. Chr.`;
+  }
+  // Legende
+  el('line', {x1:CX1-210, y1:8, x2:CX1-190, y2:8, stroke:'#7a1f1f', 'stroke-width':3}, svg);
+  txt(CX1-185, 12, 'Chronologie', {'font-size':11, fill:'#333'}, svg);
+  el('line', {x1:CX1-105, y1:8, x2:CX1-85, y2:8, stroke:'#1f6fb2', 'stroke-width':3}, svg);
+  txt(CX1-80, 12, b.name, {'font-size':11, fill:'#333'}, svg);
+
+  svg.onpointerdown = evt => {
+    if(!ok) return;
+    const idx = (svgPoint(svg, evt).x - CX0)/XS;
+    drag = {grab: idx - st.shift};
+    svg.setPointerCapture(evt.pointerId); svg.style.cursor = 'grabbing';
+  };
+  svg.onpointermove = evt => {
+    if(!drag) return;
+    const idx = (svgPoint(svg, evt).x - CX0)/XS;
+    const s = Math.max(0, Math.min(maxShift, Math.round(idx - drag.grab)));
+    if(s !== st.shift){ st.shift = s; save(); drawCross(); }
+  };
+  svg.onpointerup = svg.onpointercancel = () => { drag = null; svg.style.cursor = ''; };
+
+  const rm = document.getElementById('resultMsg');
+  if(st.result){
+    rm.className = 'msg ok';
+    rm.textContent = st.result.datable ? `Übernommen: ${st.result.inner} – ${st.result.outer} v. Chr. (Fälljahr ${st.result.outer} v. Chr.)` : 'Übernommen: nicht datierbar.';
+  } else { rm.className = 'msg'; rm.textContent = 'Noch kein Ergebnis übernommen.'; }
+}
+document.getElementById('shift').oninput = e => { state[cur].shift = parseInt(e.target.value,10); save(); drawCross(); };
+document.getElementById('takePos').onclick = () => {
+  const st = state[cur], n = BEAMS[cur].w.length;
+  st.result = {datable:true, inner:yearOf(st.shift), outer:yearOf(st.shift+n-1)};
+  save(); drawAll();
+};
+document.getElementById('notDatable').onclick = () => { state[cur].result = {datable:false}; save(); drawAll(); };
+
+/* ---------- Zusammenfassung ---------- */
+function drawSummary(){
+  const t = document.getElementById('summary');
+  t.innerHTML = '<tr><th>Balken</th><th>Jahrringbreiten (mm)</th><th>innerster Ring</th><th>Fälljahr</th></tr>';
+  BEAMS.forEach((b,i) => {
+    const st = state[i], r = st.result;
+    const w = st.widths.map((v,k)=>LET[k]+'='+(v ?? '?')).join(' ');
+    const inner = !r ? 'offen' : (r.datable ? r.inner+' v. Chr.' : 'nicht datierbar');
+    const outer = !r ? 'offen' : (r.datable ? r.outer+' v. Chr.' : '–');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${b.name}${b.sub?' (Beispiel)':''}</td><td style="text-align:left">${w}</td><td>${inner}</td><td>${outer}</td>`;
+    t.appendChild(tr);
+  });
+}
+
+/* ---------- Knöpfe ---------- */
+document.getElementById('undo').onclick = () => { const st = state[cur]; st.marks.pop(); widthsFromMarks(); st.result = null; save(); drawAll(); };
+document.getElementById('clear').onclick = () => { const st = state[cur]; st.marks = []; widthsFromMarks(); st.result = null; save(); drawAll(); };
+document.getElementById('example').onclick = () => {
+  const b = BEAMS[0], st = state[0];
+  let s = 0; st.marks = b.w.map(w => (s += w));
+  st.widths = b.w.slice(); st.shift = b.example;
+  st.result = {datable:true, inner:yearOf(b.example), outer:yearOf(b.example+b.w.length-1)};
+  save(); drawAll();
+};
+document.getElementById('resetAll').onclick = () => { if(confirm('Alle Messungen und Ergebnisse löschen?')){ state = fresh(); save(); drawAll(); } };
+
+function drawAll(){ drawBeams(); drawSection(); drawTable(); drawMini(); drawCross(); drawSummary(); }
+drawAll();
+</script>
+</body>
+</html>

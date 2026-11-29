@@ -42,6 +42,26 @@ table.liste th { background:#efe5cc; }
 .eingabe.falsch { outline:3px solid var(--falsch); background:var(--falschbg); }
 .eingabe.ok::after { content:" ✔"; color:var(--ok); font-weight:700; }
 .eingabe.falsch::after { content:" ✖"; color:var(--falsch); font-weight:700; }
+/* Breite Tabellen in Fragen: seitlich scrollen statt über den Rand ragen */
+.frage .inhalt table { display:block; max-width:100%; overflow-x:auto; }
+
+.foto-hinweis { background:#eef4fb; border-left:4px solid #3f7fc4; padding:6px 10px; border-radius:4px; font-size:.9rem; }
+
+/* Geschützte Bilder in Fragen */
+img.quest-bild { max-width:100%; height:auto; border-radius:6px; display:block; }
+td img.quest-bild { max-width:180px; }
+
+/* Messreihe (Zerfalls-Experiment): Tabelle + Diagramm */
+.eingabe.messreihe { display:block; padding:8px; }
+.eingabe.messreihe::after { content:none; }
+.mr-gitter { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:14px; align-items:start; }
+@media (max-width:640px) { .mr-gitter { grid-template-columns:1fr; } }
+.mr-tab { width:100%; border-collapse:collapse; font-size:.9rem; font-variant-numeric:tabular-nums; }
+.mr-tab th, .mr-tab td { text-align:right; padding:3px 6px; border-bottom:1px solid var(--line); }
+.mr-tab th:first-child, .mr-tab td:first-child { text-align:left; }
+.mr-tab input { width:4.5em; text-align:right; }
+.mr-tab input.falsch-eingabe { background:#fde2df; }
+.messreihe-dia { width:100%; height:auto; background:#fff; border:1px solid var(--line); border-radius:6px; display:block; }
 .feedback { margin-top:8px; padding:8px 12px; border-left:4px solid var(--gold); background:#fff8e1; border-radius:4px; font-size:.92rem; }
 .woerter { font-size:.8rem; color:var(--muted); }
 .material a { color:var(--acc); font-weight:600; }
@@ -65,15 +85,24 @@ table.liste th { background:#efe5cc; }
 .qg-knoepfe .qg-stopp { background:#fff; color:var(--acc); border:1px solid var(--acc); }
 .qg-koerper { transform-origin:100px 330px; animation:qg-atmen 4s ease-in-out infinite; }
 @keyframes qg-atmen { 0%,100% { transform:translateY(0) } 50% { transform:translateY(-2px) } }
-.qg-lider { transform-origin:100px 108px; transform:scaleY(0); animation:qg-blinzeln 5s infinite; }
+.qg-lider { transform-box:fill-box; transform-origin:center; transform:scaleY(0); animation:qg-blinzeln 5s infinite; }
 @keyframes qg-blinzeln { 0%,94%,100% { transform:scaleY(0) } 96% { transform:scaleY(1) } }
 .qg-mund-auf { display:none; }
 .questgeber.spricht .qg-mund-zu { display:none; }
-.questgeber.spricht .qg-mund-auf { display:inline; animation:qg-reden .22s ease-in-out infinite alternate; transform-origin:100px 131px; }
+.questgeber.spricht .qg-mund-auf { display:inline; animation:qg-reden .22s ease-in-out infinite alternate; transform-box:fill-box; transform-origin:center; }
+/* Eigene Bewegungen der Figuren: Trilos Fühler, Ammonias Fangarme, Miras Rüssel, Glanz im Spiegel */
+.qg-fuehler { transform-box:fill-box; transform-origin:50% 100%; animation:qg-wackeln 1.8s ease-in-out infinite alternate; }
+.qg-fuehler + .qg-fuehler { animation-delay:-.9s; }
+@keyframes qg-wackeln { from { transform:rotate(-7deg) } to { transform:rotate(7deg) } }
+.qg-arme { transform-box:fill-box; transform-origin:50% 0; animation:qg-schwingen 3.2s ease-in-out infinite alternate; }
+.qg-ruessel { transform-box:fill-box; transform-origin:50% 0; animation:qg-schwingen 2.6s ease-in-out infinite alternate; }
+@keyframes qg-schwingen { from { transform:rotate(-4deg) } to { transform:rotate(4deg) } }
+.qg-glanz { transform-box:fill-box; transform-origin:center; animation:qg-glanz 5s linear infinite; }
+@keyframes qg-glanz { from { transform:rotate(20deg) translateX(-90px) } to { transform:rotate(20deg) translateX(150px) } }
 @keyframes qg-reden { from { transform:scaleY(.35) } to { transform:scaleY(1) } }
 .qg-sand { animation:qg-rieseln 6s linear infinite; transform-origin:100px 262px; }
 @keyframes qg-rieseln { from { transform:scaleY(1) } to { transform:scaleY(.25) } }
-@media (prefers-reduced-motion: reduce) { .qg-koerper, .qg-lider, .qg-sand, .questgeber.spricht .qg-mund-auf { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .qg-koerper, .qg-lider, .qg-sand, .qg-fuehler, .qg-arme, .qg-ruessel, .qg-glanz, .questgeber.spricht .qg-mund-auf { animation:none; } }
 @media (max-width:600px) {
   .questgeber { flex-direction:column; align-items:center; }
   .qg-figur { flex-basis:auto; } .qg-figur svg { width:130px; }

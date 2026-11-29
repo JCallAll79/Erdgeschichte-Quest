@@ -112,6 +112,12 @@
     d.className = "bew";
     d.innerHTML = `<b>${esc(kuerzel(a.user_id))}</b> · ${esc(a.quest_id)} ${esc(q.titel || "")} · Versuch ${a.versuch} · ${datum(a.erstellt)}
       <span class="klein"> · automatisch ${zahl(a.auto_punkte)} P.</span>
+      ${((loes[a.quest_id] || {}).fragen || []).filter(f => f.typ === "messreihe").map(f => {
+        const fe = f.felder[0], w = ((a.antworten || {})[f.nr] || [])[0] || [], d = (a.details || {})[f.nr] || {};
+        return `<div><b>Teil ${esc(f.nr)}</b> · Messreihe: ${esc([fe.start, ...w].join(" – "))}
+          <span class="klein">(automatisch ${zahl(d.punkte || 0)} / ${zahl(f.max)} P.)</span>
+          <div style="max-width:420px">${APP.messreiheSVG(w, { start: fe.start, zeilen: fe.zeilen, jahre: fe.jahre, erwartung: true })}</div></div>`;
+      }).join("")}
       ${tf.map(f => `<div><b>Teil ${esc(f.nr)}</b> (max ${zahl(f.max)} P.)
         <div class="antwort">${esc(((a.antworten || {})[f.nr] || [""])[0] || "(leer)")}</div>
         ${f.bewertung ? `<details><summary>Bewertungshinweis</summary>${f.bewertung}</details>` : ""}</div>`).join("")}
