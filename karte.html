@@ -218,14 +218,16 @@ let erledigt = new Set(), lehrer = false, ONLINE = new Set(), BESTE = {};
 const q = id => Q.find(x => x.id === id);
 function alleImBlock(b, e) { return Q.filter(x => x.b === b).every(x => e.has(x.id) || (x.ex && e.has(x.ex))); }
 function alleMainBis(b, e) { return MAIN.slice(0, b + 1).every(i => e.has(i)); }
+// TESTMODUS: true = alle Quests für alle offen (Klassentest). Für den normalen Betrieb auf false setzen.
+const TESTMODUS = true;
 function offen(x) {
-  if (lehrer) return true;
+  if (lehrer || TESTMODUS) return true;
   if (x.ex && erledigt.has(x.ex)) return false;                 // Wahlregel: nur ein Druckprojekt
   if (x.typ === "main") { const i = MAIN.indexOf(x.id); return i === 0 || erledigt.has(MAIN[i - 1]); }
   if (x.von) return erledigt.has(x.von);                          // Zusatzquests zweigen von einer bestimmten Quest ab
   return erledigt.has(MAIN[x.b]);                                 // Sidequests öffnen mit der Mainquest ihres Blocks
 }
-function reichOffen(b) { return lehrer || b === 0 || erledigt.has(MAIN[b - 1]); }
+function reichOffen(b) { return lehrer || TESTMODUS || b === 0 || erledigt.has(MAIN[b - 1]); }
 
 // ---------- Zeichnen ----------
 const NS = "http://www.w3.org/2000/svg", svg = document.getElementById("karte");
